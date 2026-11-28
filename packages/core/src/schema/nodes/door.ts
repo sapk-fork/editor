@@ -281,6 +281,24 @@ export function doorOperator(door: {
     : undefined
 }
 
+/**
+ * Whether an automatic sliding door's leaves break out (swing open for an emergency exit): read for
+ * the outboard sliding styles only, as the operator is.
+ */
+export function doorBreakOut(door: {
+  doorType?: string
+  openingKind?: string
+  slidingStyle?: DoorSlidingStyle
+  breakOut?: boolean
+}): boolean {
+  return (
+    door.breakOut === true &&
+    door.doorType === 'sliding' &&
+    door.openingKind !== 'opening' &&
+    isOutboardSlidingStyle(door.slidingStyle)
+  )
+}
+
 /** Floor guide: today's floor track for patio and bypass, guide pins for the outboard styles. */
 export function doorFloorGuide(
   door: Pick<DoorNode, 'floorGuide' | 'slidingStyle'>,

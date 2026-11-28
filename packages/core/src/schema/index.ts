@@ -190,6 +190,7 @@ export {
   DoorOperator,
   DoorSegment,
   DoorSlidingStyle,
+  doorBreakOut,
   doorFloorGuide,
   doorHandleStyle,
   doorMounting,

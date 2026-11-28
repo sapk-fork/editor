@@ -3434,6 +3434,41 @@ test('author_scene stands an automatic door with an operator box on the floor', 
   for (const door of doors) expect((door as DoorNode).position[1]).toBeCloseTo(2.1 / 2, 9)
 })
 
+test('author_scene writes an automatic door with break-out leaves', () => {
+  const single = {
+    kind: 'door' as const,
+    width: 1,
+    height: 2.1,
+    type: 'sliding' as const,
+    slidingStyle: 'single' as const,
+    sidelightLeft: 1.1,
+  }
+  const payload = authorScenePayload.parse({
+    levels: [
+      {
+        name: 'Entry',
+        walls: [
+          {
+            id: 'front',
+            start: [0, 0],
+            end: [8, 0],
+            height: 3,
+            thickness: 0.2,
+            openings: [
+              { ...single, along: 2, breakOut: true },
+              { ...single, along: 6 },
+            ],
+          },
+        ],
+      },
+    ],
+  })
+  const doors = (run(payload, {}).changes?.create ?? [])
+    .map(({ node }) => node)
+    .filter((node) => node.type === 'door') as DoorNode[]
+  expect(doors.map((door) => door.breakOut)).toEqual([true, undefined])
+})
+
 for (const sill of [0, 0.2]) {
   test(`author_scene refuses a transom above its wall at sill ${sill}`, () => {
     const payload = authorScenePayload.parse({

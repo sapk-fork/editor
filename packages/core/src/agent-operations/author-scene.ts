@@ -1259,6 +1259,7 @@ export function authorScene(
             mountingOverlap: o.mountingOverlap,
             mountingOffset: o.mountingOffset,
             floorGuide: o.floorGuide,
+            breakOut: o.breakOut,
             hingesSide,
             handleSide,
             handleStyle: o.handleStyle,

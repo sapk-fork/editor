@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import { clampDoorToWall, slidingStyleChange } from '../building'
+import { clampDoorToWall, doorTypeChange, slidingStyleChange } from '../building'
 import {
   DoorNode,
+  doorBreakOut,
   getDoorClearSpan,
   getDoorFloorGuides,
   getDoorHeadroom,
@@ -217,6 +218,26 @@ describe('presets', () => {
       expect(back).toHaveProperty(field)
       expect(back[field]).toBeUndefined()
     }
+  })
+})
+
+describe('break-out', () => {
+  test('is read for an automatic sliding door only, and leaves its clear span as it is', () => {
+    expect(doorBreakOut(automatic({ breakOut: true }))).toBe(true)
+    expect(doorBreakOut(automatic())).toBe(false)
+    expect(doorBreakOut(automatic({ breakOut: true, slidingStyle: 'patio' }))).toBe(false)
+    expect(doorBreakOut(automatic({ breakOut: true, openingKind: 'opening' }))).toBe(false)
+    expect(doorBreakOut(DoorNode.parse({ doorType: 'hinged', breakOut: true }))).toBe(false)
+    expect(getDoorClearSpan(automatic({ breakOut: true }))).toEqual(getDoorClearSpan(automatic()))
+  })
+
+  test('goes with the automatic layout, back to patio or to another door type', () => {
+    const door = automatic({ breakOut: true })
+    for (const change of [slidingStyleChange(door, 'patio'), doorTypeChange(door, 'hinged')]) {
+      expect(change).toHaveProperty('breakOut')
+      expect(change.breakOut).toBeUndefined()
+    }
+    expect(slidingStyleChange(door, 'telescopic')).not.toHaveProperty('breakOut')
   })
 })
 
