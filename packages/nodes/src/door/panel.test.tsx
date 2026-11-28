@@ -156,6 +156,42 @@ test('a sliding door picks a patio or bypass layout of two to four panels', () =
   }
 })
 
+test('an automatic sliding layout sizes the door, shows its side panels and hides the panel count', () => {
+  select(DoorNode.parse({ id: 'door_auto', doorType: 'sliding', leafCount: 2 }))
+  const layout = segmented('Slide', 'bypass')!
+  expect(layout.options.map((o: { value: string }) => o.value)).toEqual([
+    'patio',
+    'bypass',
+    'single',
+    'bi-parting',
+  ])
+  layout.onChange('bi-parting')
+  expect(live('door_auto')).toMatchObject({
+    slidingStyle: 'bi-parting',
+    leafCount: 2,
+    width: 1.1,
+    sidelightLeft: 0.6,
+    sidelightRight: 0.6,
+    handle: false,
+  })
+  expect(segmented('Slide', '3')).toBeUndefined()
+  // Both sides move: no direction row.
+  expect(segmented('Slide', 'left')).toBeUndefined()
+  expect(shown('Dimensions', 'Left sidelight')).toBe(true)
+  control(render(), 'SliderControl', 'Dimensions', 'Transom').onChange(0.3)
+  expect(live('door_auto').transomHeight).toBe(0.3)
+
+  segmented('Slide', 'bypass')!.onChange('single')
+  expect(live('door_auto')).toMatchObject({ slidingStyle: 'single', leafCount: 1 })
+  expect(segmented('Slide', 'left')!.value).toBe('left')
+
+  segmented('Slide', 'bypass')!.onChange('patio')
+  expect(live('door_auto')).toMatchObject({ slidingStyle: 'patio', leafCount: 2 })
+  expect(live('door_auto').sidelightLeft).toBeUndefined()
+  expect(segmented('Slide', '3')).toBeDefined()
+  expect(shown('Dimensions', 'Left sidelight')).toBe(false)
+})
+
 test('a folding door folds 2, 4, 6 or 8 panels', () => {
   select(DoorNode.parse({ id: 'door_folding', doorType: 'folding', leafCount: 4 }))
   const panels = segmented('Fold', '6')!
