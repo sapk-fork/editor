@@ -9,6 +9,7 @@ import {
   DEFAULT_WALL_THICKNESS,
   type DoorNode,
   difference,
+  doorBreakOut,
   doorOperator,
   getDoorOpeningSize,
   getLevelElevations,
@@ -1166,6 +1167,9 @@ export function buildIfcExport(input: IfcExportInput): IfcExportResult {
               ['IsExternal', external],
               ['GlazingAreaFraction', glazing > 0 ? ratio(glazing) : null],
               ['HasDrive', doorOperator(opening as DoorNode) ? bool(true) : null],
+              // A break-out automatic door is what puts a sliding door on an exit route: the
+              // emergency exit door Pset_DoorCommon.FireExit means. Written for nothing else.
+              ['FireExit', doorBreakOut(opening as DoorNode) ? bool(true) : null],
             ],
             [fill],
           )
