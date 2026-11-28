@@ -3236,7 +3236,7 @@ function updateDoorMesh(rawNode: DoorNode, mesh: THREE.Mesh): boolean {
     poseDoorMovingParts(node, mesh, operationState)
   }
 
-  addDoorFixedLights(node, mesh)
+  addDoorFixedLights(node, mesh, { segments, contentPadding })
   syncDoorCutout(node, mesh)
 
   // Guard: some degenerate door configs can leave a child mesh with an
@@ -3282,7 +3282,11 @@ function addDoorCasing(node: DoorNode, mesh: THREE.Mesh) {
   }
 }
 
-function addDoorFixedLights(node: DoorNode & { frameDepth: number }, mesh: THREE.Mesh) {
+function addDoorFixedLights(
+  node: DoorNode & { frameDepth: number },
+  mesh: THREE.Mesh,
+  look: Pick<DoorNode, 'segments' | 'contentPadding'>,
+) {
   const size = getDoorOpeningSize(node)
   if (size.width === node.width && size.height === node.height) return
   const group = new THREE.Group()
@@ -3293,11 +3297,18 @@ function addDoorFixedLights(node: DoorNode & { frameDepth: number }, mesh: THREE
   const top = bottom + size.height
   const left = -size.width / 2 - size.leafOffsetX
   const right = left + size.width
-  const box = (slot: 'frame' | 'glass' | 'panel', w: number, h: number, x: number, y: number) => {
+  const box = (
+    slot: 'frame' | 'glass' | 'panel',
+    w: number,
+    h: number,
+    x: number,
+    y: number,
+    parent: THREE.Object3D = group,
+  ) => {
     if (w <= 0 || h <= 0) return
     currentDoorSlot = slot
     addBox(
-      group,
+      parent,
       slot === 'glass' ? glassMaterial : slot === 'panel' ? baseMaterial : frameMaterial,
       w,
       h,
@@ -3307,6 +3318,40 @@ function addDoorFixedLights(node: DoorNode & { frameDepth: number }, mesh: THREE
       0,
     )
   }
+  // An automatic door's fixed panels line up with its leaves, so they are built as one: same
+  // rows, columns and profiles. A swing door's sidelights and transom stay glazed lights.
+  const automatic = node.doorType === 'sliding' && isOutboardSlidingStyle(node.slidingStyle)
+  const light = (name: string) => {
+    const part = new THREE.Group()
+    part.name = `door-fixed-light-${name}`
+    group.add(part)
+    return part
+  }
+  const fill = (
+    parent: THREE.Object3D,
+    w: number,
+    h: number,
+    x: number,
+    y: number,
+    segments: DoorNode['segments'],
+  ) => {
+    if (w <= 0 || h <= 0) return
+    addLeafSegmentContent({
+      addLeafBox: (material, bw, bh, d, bx, by, z, geometry) =>
+        addBox(parent, material, bw, bh, d, bx + x, by, z, geometry),
+      leafWidth: w,
+      leafHeight: h,
+      leafCenterX: 0,
+      leafCenterY: y,
+      leafDepth: SLIDING_LEAF_DEPTH,
+      segments,
+      contentPadding: look.contentPadding,
+      keepFrameWhenEmpty: true,
+    })
+  }
+  const [firstRow] = look.segments
+  const singleLite =
+    look.segments.length === 1 && firstRow?.type === 'glass' && firstRow.columnRatios.length === 1
   const paneled = doorStylesOf(node).includes('paneled-glass')
   for (const [side, extra] of [
     [-1, node.sidelightLeft ?? 0],
@@ -3317,9 +3362,23 @@ function addDoorFixedLights(node: DoorNode & { frameDepth: number }, mesh: THREE
     box('frame', f, node.height, outerX, 0)
     const x = side * (node.width / 2 + extra / 2 - f / 2)
     const w = extra - f
+    box('frame', extra, f, side * (node.width / 2 + extra / 2), node.height / 2 - f / 2)
+    if (automatic) {
+      const part = light(side < 0 ? 'left' : 'right')
+      const lightBottom = bottom + f
+      const lightTop = node.height / 2 - f
+      box('frame', w, f, x, bottom + f / 2)
+      // A single tall lite keeps the safety rail across it at mid height.
+      if (singleLite && node.height > 1.2) {
+        const mid = (lightBottom + lightTop) / 2
+        box('frame', w, f, x, mid, part)
+        fill(part, w, mid - f / 2 - lightBottom, x, (lightBottom + mid - f / 2) / 2, look.segments)
+        fill(part, w, lightTop - mid - f / 2, x, (lightTop + mid + f / 2) / 2, look.segments)
+      } else fill(part, w, lightTop - lightBottom, x, (lightTop + lightBottom) / 2, look.segments)
+      continue
+    }
     const glassBottom = bottom + (paneled ? 0.3 : f)
     const glassTop = node.height / 2 - f
-    box('frame', extra, f, side * (node.width / 2 + extra / 2), node.height / 2 - f / 2)
     box(paneled ? 'panel' : 'frame', w, paneled ? 0.3 : f, x, bottom + (paneled ? 0.15 : f / 2))
     const mid = node.height > 1.2 ? (glassBottom + glassTop) / 2 : undefined
     if (mid === undefined) box('glass', w, glassTop - glassBottom, x, (glassTop + glassBottom) / 2)
@@ -3337,7 +3396,27 @@ function addDoorFixedLights(node: DoorNode & { frameDepth: number }, mesh: THREE
     box('frame', size.width, f, -size.leafOffsetX, top - f / 2)
     box('frame', f, transom, left + f / 2, sill + transom / 2)
     box('frame', f, transom, right - f / 2, sill + transom / 2)
-    box('glass', size.width - 2 * f, transom - f, -size.leafOffsetX, sill + (transom - f) / 2)
+    if (automatic && firstRow) {
+      // One bay over each side panel and one over the leaves, glazed or solid as the leaf's top row.
+      const part = light('transom')
+      const row = {
+        ...firstRow,
+        type: firstRow.type === 'empty' ? 'glass' : firstRow.type,
+        heightRatio: 1,
+        columnRatios: [1],
+      }
+      const edges = [
+        left + f,
+        ...(node.sidelightLeft ? [-node.width / 2] : []),
+        ...(node.sidelightRight ? [node.width / 2] : []),
+        right - f,
+      ]
+      for (let i = 0; i < edges.length - 1; i++) {
+        const [l, r] = [edges[i]!, edges[i + 1]!]
+        fill(part, r - l, transom - f, (l + r) / 2, sill + (transom - f) / 2, [row])
+      }
+    } else
+      box('glass', size.width - 2 * f, transom - f, -size.leafOffsetX, sill + (transom - f) / 2)
   }
   currentDoorSlot = undefined
 }

@@ -195,14 +195,97 @@ describe('paint on an automatic door', () => {
   })
 })
 
-describe('fixed side panels', () => {
+describe('fixed side panels and transom', () => {
+  const lights = (door: DoorNode) => {
+    const mesh = buildDoorPreviewMesh(door)
+    const leaf = getSlidingLeaves(door)[0]!
+    return {
+      leaf: slotCounts(mesh.getObjectByName(`door-sliding-leaf-${leaf.side}-${leaf.track}`)!),
+      fixed: mesh.getObjectByName('door-fixed-lights')!,
+    }
+  }
+  const singleLite = (style: DoorStyle) => {
+    const { segments } = doorStyleLook(style)
+    return (
+      segments.length === 1 &&
+      segments[0]!.type === 'glass' &&
+      segments[0]!.columnRatios.length === 1
+    )
+  }
+
   for (const [index, [name]] of AUTOMATIC.entries())
-    test(`${name}: a paneled-glass door's side panels take its bottom panel`, () => {
-      const door = automatic(index, doorStyleLook('paneled-glass'))
-      const fixed = buildDoorPreviewMesh(door).getObjectByName('door-fixed-lights')!
-      const sides = [door.sidelightLeft, door.sidelightRight].filter(Boolean).length
-      expect(slotCounts(fixed).panel).toBe(sides)
+    test(`${name}: each side panel wears the leaf's look`, () => {
+      // Leaves wide enough to show every field, as the side panels do (a narrow one flattens them).
+      const width = Math.max(
+        automatic(index).width,
+        0.65 * getSlidingLeaves(automatic(index)).length,
+      )
+      for (const style of DOOR_STYLES) {
+        const door = automatic(index, { ...doorStyleLook(style), width })
+        const { leaf, fixed } = lights(door)
+        const sides = ['left', 'right'].filter((side) =>
+          side === 'left' ? door.sidelightLeft : door.sidelightRight,
+        )
+        expect(sides.length).toBeGreaterThan(0)
+        for (const side of sides) {
+          const counts = slotCounts(fixed.getObjectByName(`door-fixed-light-${side}`)!)
+          // A single lite this tall is split by the safety rail: two lites, each in its profile.
+          const expected = singleLite(style)
+            ? { panel: 2 * leaf.panel!, glass: 2 * leaf.glass!, frame: 1 }
+            : leaf
+          expect([style, side, counts]).toEqual([style, side, expected])
+        }
+      }
     })
+
+  for (const [index, [name]] of AUTOMATIC.entries())
+    test(`${name}: the transom is glazed or solid as the leaf's top row, split over the side panels`, () => {
+      for (const style of DOOR_STYLES) {
+        const door = automatic(index, doorStyleLook(style))
+        const transom = lights(door).fixed.getObjectByName('door-fixed-light-transom')!
+        const counts = slotCounts(transom)
+        const top = doorStyleLook(style).segments[0]!.type
+        const bays = 1 + (door.sidelightLeft ? 1 : 0) + (door.sidelightRight ? 1 : 0)
+        expect([style, counts.glass ?? 0]).toEqual([style, top === 'glass' ? bays : 0])
+        expect([style, counts.panel ?? 0]).not.toEqual([style, 0])
+      }
+    })
+
+  test('a leaf in several parts: the side panels repeat its divisions', () => {
+    const segments: DoorNode['segments'] = [
+      {
+        type: 'glass',
+        heightRatio: 0.6,
+        columnRatios: [1, 1],
+        dividerThickness: 0.02,
+        panelDepth: 0.01,
+        panelInset: 0.04,
+      },
+      {
+        type: 'panel',
+        heightRatio: 0.4,
+        columnRatios: [1],
+        dividerThickness: 0.03,
+        panelDepth: 0.01,
+        panelInset: 0.04,
+      },
+    ]
+    const { leaf, fixed } = lights(automatic(6, { segments }))
+    expect(slotCounts(fixed.getObjectByName('door-fixed-light-left')!)).toEqual(leaf)
+    expect(leaf.glass).toBe(2)
+  })
+
+  test('swing doors keep their glazed sidelights and transom', () => {
+    const door = DoorNode.parse({
+      sidelightLeft: 0.4,
+      transomHeight: 0.3,
+      ...doorStyleLook('modern'),
+    })
+    const fixed = buildDoorPreviewMesh(door).getObjectByName('door-fixed-lights')!
+    expect(fixed.getObjectByName('door-fixed-light-left')).toBeUndefined()
+    expect(slotCounts(fixed).glass).toBe(3)
+    expect(slotCounts(fixed).panel).toBeUndefined()
+  })
 })
 
 describe('the optional pull', () => {

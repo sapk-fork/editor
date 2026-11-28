@@ -2,6 +2,7 @@
 // depend on @types/bun so the import type is unresolved at compile time.
 import { describe, expect, test } from 'bun:test'
 import { DoorNode, doorSlots } from '@pascal-app/core'
+import { doorStyleLook } from '@pascal-app/core/building'
 import * as THREE from 'three'
 import { buildDoorPreviewMesh, poseDoorMovingParts } from '../../index'
 
@@ -83,7 +84,9 @@ describe('operator box', () => {
 
 describe('transom over the operator', () => {
   test('the transom stands on the head, never drawn across the box', () => {
-    const mesh = buildDoorPreviewMesh(automatic({ transomHeight: 0.4 }))
+    const mesh = buildDoorPreviewMesh(
+      automatic({ transomHeight: 0.4, ...doorStyleLook('all-glass') }),
+    )
     const fixed = mesh.getObjectByName('door-fixed-lights')!
     const head = { min: bottom + 2.1, max: bottom + 2.1 + 0.15 }
     let glass = 0
@@ -94,7 +97,8 @@ describe('transom over the operator', () => {
       expect(box.max.y <= head.min + 1e-6 || box.min.y >= head.max - 1e-6).toBe(true)
       if (box.min.y >= head.max - 1e-6) glass++
     })
-    expect(glass).toBe(1)
+    // One bay over each side panel and one over the leaves.
+    expect(glass).toBe(3)
     expect(bounds(fixed).max.y).toBeCloseTo(bottom + 2.1 + 0.15 + 0.4, 6)
   })
 })
