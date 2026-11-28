@@ -43,6 +43,9 @@ export const doorRenderDefinition: NodeRenderDefinition<typeof DoorNode> & { kin
       'sidelightLeft',
       'sidelightRight',
       'transomHeight',
+      'operator',
+      'operatorHeight',
+      'mounting',
       'openingShape',
       'openingKind',
       'doorType',
@@ -70,7 +73,7 @@ export const doorRenderDefinition: NodeRenderDefinition<typeof DoorNode> & { kin
     hostRefFields: ['wallId', 'roofSegmentId', 'roofFace'],
     // Panel / glass slots painted through the registry. The door system tags
     // each mesh with its `userData.slotId`; paint writes `node.slots`.
-    slots: () => doorSlots(),
+    slots: (node) => doorSlots(node as DoorNodeType),
     mechanism: doorMechanism,
   },
   rendersChildren: false,
