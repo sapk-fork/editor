@@ -14,6 +14,7 @@ import {
   type WindowNode,
   type ZoneNode,
 } from '@pascal-app/core'
+import { DOOR_STYLES, doorStyleLook } from '@pascal-app/core/building'
 import * as WebIFC from 'web-ifc'
 import { convertIfcToPascal, type PascalSceneGraph } from '../src'
 import { buildIfcExport, exportSceneToIfc, type IfcMeshPart } from '../src/export'
@@ -542,6 +543,33 @@ describe('IFC export — automatic sliding doors', () => {
       })
     })
   }
+
+  test("an automatic door's leaf look comes back glazed or not, as IFC records it", async () => {
+    // IFC carries the glazed share of the leaf (Pset_DoorCommon.GlazingAreaFraction), not its
+    // segments or paint: a glazed look re-imports as a glazed leaf, an opaque one without glass.
+    for (const style of DOOR_STYLES) {
+      const nodes = roomWithOpenings()
+      nodes.door_front = {
+        ...(nodes.door_front as DoorNode),
+        doorType: 'sliding',
+        slidingStyle: 'telescopic-bi-parting',
+        leafCount: 4,
+        sidelightLeft: 0.6,
+        sidelightRight: 0.6,
+        width: 2,
+        operator: 'exposed',
+        ...doorStyleLook(style),
+      }
+      const glazed = doorStyleLook(style).segments.some((segment) => segment.type === 'glass')
+      const { ifc } = buildIfcExport({ nodes, projectName: 'Leaf look', timestamp: EPOCH })
+      const [door] = nodesOf<DoorNode>(await reimport(ifc), 'door')
+      expect(door).toMatchObject({ slidingStyle: 'telescopic-bi-parting', leafCount: 4 })
+      expect([style, door!.segments.some((segment) => segment.type === 'glass')]).toEqual([
+        style,
+        glazed,
+      ])
+    }
+  })
 
   test('patio and bypass doors keep their standard sliding operations', () => {
     const nodes = roomWithOpenings()
