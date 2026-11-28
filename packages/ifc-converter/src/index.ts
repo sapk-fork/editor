@@ -1869,7 +1869,10 @@ export async function convertIfcToPascalWithReport(
             position: doorPosition,
             wallId: wallNodeId,
             floorThresholdVersion: 1,
-            ...doorStyleFromIfcOperation(element.OperationType?.value),
+            ...doorStyleFromIfcOperation(
+              element.OperationType?.value,
+              element.UserDefinedOperationType?.value,
+            ),
             metadata: buildMetadata({
               ifcType: 'IFCDOOR',
               expressID: fillId,
@@ -2060,7 +2063,10 @@ export async function convertIfcToPascalWithReport(
           position: [hosted.along, h / 2, 0],
           wallId: hosted.info.nodeId,
           floorThresholdVersion: 1,
-          ...doorStyleFromIfcOperation(element.OperationType?.value),
+          ...doorStyleFromIfcOperation(
+            element.OperationType?.value,
+            element.UserDefinedOperationType?.value,
+          ),
           metadata: buildMetadata({
             ifcType: 'IFCDOOR',
             expressID: fillId,

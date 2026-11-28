@@ -13,9 +13,27 @@ const glazedSegments: DoorNode['segments'] = [
   },
 ]
 
-/** Map standardized IfcDoor operation values to Pascal door families. */
-export function doorStyleFromIfcOperation(operationType: unknown): DoorStyle {
+/**
+ * Map standardized IfcDoor operation values to Pascal door families, and the user-defined
+ * operations Pascal writes for automatic sliding doors.
+ */
+export function doorStyleFromIfcOperation(
+  operationType: unknown,
+  userDefinedOperationType?: unknown,
+): DoorStyle {
   const operation = String(operationType ?? '').toUpperCase()
+  const userDefined = String(userDefinedOperationType ?? '').toUpperCase()
+  if (operation === 'USERDEFINED' && userDefined.startsWith('AUTOMATIC_')) {
+    const biParting = userDefined === 'AUTOMATIC_BI_PARTING_SLIDING'
+    return {
+      doorType: 'sliding',
+      slidingStyle: biParting ? 'bi-parting' : 'single',
+      leafCount: biParting ? 2 : 1,
+      slideDirection: userDefined.endsWith('RIGHT') ? 'right' : 'left',
+      trackStyle: 'visible',
+      threshold: false,
+    }
+  }
   const leafCount = operation.startsWith('DOUBLE_DOOR') ? 2 : 1
 
   if (operation.includes('SLIDING')) {
