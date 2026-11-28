@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { DoorNode, doorHandleStyle } from '../schema'
-import { doorTypeChange, doorTypeFields } from './door-types'
+import { doorTypeChange, doorTypeFields, slidingStyleChange } from './door-types'
 import { doorStyleLook, doorStylesOf } from './opening-style-presets'
 
 /**
@@ -39,4 +39,48 @@ test('saved doors resolve to lever without storing a handle style', () => {
   for (const handleStyle of ['lever', 'lever-curved', 'knob', 'bar', 'plate'] as const) {
     expect(doorHandleStyle(DoorNode.parse({ handleStyle }))).toBe(handleStyle)
   }
+})
+
+describe("the sliding door panel's Layout row", () => {
+  const sliding = (fields: Partial<DoorNode> = {}) =>
+    DoorNode.parse({ id: 'door_layout', ...doorTypeFields('sliding'), ...fields })
+  const apply = (door: DoorNode, style: DoorNode['slidingStyle'] & string) =>
+    DoorNode.parse({ ...door, ...slidingStyleChange(door, style) })
+
+  test('rewrites the leaf count both ways', () => {
+    let door = sliding()
+    const counts: number[] = [door.leafCount]
+    for (const style of ['telescopic-bi-parting', 'patio', 'single'] as const) {
+      door = apply(door, style)
+      counts.push(door.leafCount)
+    }
+    expect(counts).toEqual([2, 6, 2, 1])
+    expect(apply(sliding({ leafCount: 3 }), 'bypass').leafCount).toBe(3)
+  })
+
+  test('an outboard style sizes the door and its side panels, without a pull', () => {
+    expect(apply(sliding(), 'bi-parting')).toMatchObject({
+      slidingStyle: 'bi-parting',
+      leafCount: 2,
+      width: 1.1,
+      sidelightLeft: 0.6,
+      sidelightRight: 0.6,
+      handle: false,
+    })
+    const right = apply(sliding({ slideDirection: 'right' }), 'single')
+    expect(right).toMatchObject({ leafCount: 1, sidelightRight: 1.1, handle: false })
+    expect(right.sidelightLeft).toBeUndefined()
+  })
+
+  test('applies all-glass unless a style was chosen, and patio clears the side panels', () => {
+    const single = apply(sliding(), 'single')
+    expect(doorStylesOf(single)).toEqual(['all-glass'])
+    const modern = apply(sliding(doorStyleLook('modern')), 'bi-parting')
+    expect(doorStylesOf(modern)).toEqual(['modern'])
+    const patio = apply(single, 'patio')
+    expect(patio).toMatchObject({ width: 1.5, handle: true, leafCount: 2 })
+    expect(patio.sidelightLeft).toBeUndefined()
+    expect(patio.segments).toEqual(doorTypeFields('sliding').segments!)
+    expect(doorStylesOf(apply(modern, 'patio'))).toEqual(['modern'])
+  })
 })
