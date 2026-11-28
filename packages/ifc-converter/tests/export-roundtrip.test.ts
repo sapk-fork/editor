@@ -573,6 +573,45 @@ describe('IFC export — automatic sliding doors', () => {
     expect(door!.operator).toBeUndefined()
   })
 
+  test('Pset_DoorCommon.FireExit is written for a break-out door only, and nothing else moves', () => {
+    const automatic = {
+      doorType: 'sliding',
+      slidingStyle: 'bi-parting',
+      leafCount: 2,
+      sidelightLeft: 0.6,
+      sidelightRight: 0.6,
+      width: 1.1,
+      operator: 'exposed',
+    } as const
+    // One room for every export, so its generated ids match from one to the next.
+    const room = roomWithOpenings()
+    const exported = (fields: Partial<DoorNode>) => {
+      const nodes = structuredClone(room)
+      nodes.door_front = { ...(nodes.door_front as DoorNode), ...automatic, ...fields }
+      return buildIfcExport({ nodes, projectName: 'Break-out', timestamp: EPOCH }).ifc
+    }
+    const fireExit = /IFCPROPERTYSINGLEVALUE\('FireExit',\$,IFCBOOLEAN\(\.T\.\)/
+    const breakOut = exported({ breakOut: true })
+    expect(breakOut).toMatch(fireExit)
+    expect(breakOut.match(/'FireExit'/g)).toHaveLength(1)
+    for (const ifc of [exported({}), exported({ breakOut: false })]) {
+      expect(ifc).not.toContain("'FireExit'")
+      // Every other property is written as it was: FireExit is the one value break-out adds.
+      const values = (text: string) =>
+        text
+          .split('\n')
+          .filter((line) => line.includes('=IFCPROPERTYSINGLEVALUE('))
+          .map((line) => line.slice(line.indexOf('=') + 1))
+          .sort()
+      expect(
+        values(breakOut).filter((value) => !value.startsWith("IFCPROPERTYSINGLEVALUE('FireExit'")),
+      ).toEqual(values(ifc))
+    }
+    // A patio door's break-out is not read; a swing door never has one.
+    expect(exported({ slidingStyle: 'patio', breakOut: true })).not.toContain("'FireExit'")
+    expect(exported({ doorType: 'hinged', breakOut: true })).not.toContain("'FireExit'")
+  })
+
   test("an automatic door's leaf look comes back glazed or not, as IFC records it", async () => {
     // IFC carries the glazed share of the leaf (Pset_DoorCommon.GlazingAreaFraction), not its
     // segments or paint: a glazed look re-imports as a glazed leaf, an opaque one without glass.
