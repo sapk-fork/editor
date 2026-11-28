@@ -68,7 +68,9 @@ describe("the sliding door panel's Layout row", () => {
       handle: false,
     })
     const right = apply(sliding({ slideDirection: 'right' }), 'single')
-    expect(right).toMatchObject({ leafCount: 1, sidelightRight: 1.1, handle: false })
+    expect(right).toMatchObject({ leafCount: 1, handle: false })
+    // As wide as the leaf, so the open leaf clears the whole leaf opening.
+    expect(right.sidelightRight).toBeCloseTo(1.03, 9)
     expect(right.sidelightLeft).toBeUndefined()
   })
 

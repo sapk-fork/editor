@@ -11,6 +11,7 @@ import {
   isOutboardSlidingStyle,
   type MessageDescriptor,
   resolveHostedOpeningFrameDepth,
+  SLIDING_LEAF_LAP,
   scriptImages,
   useInteractive,
   usePascalI18n,
@@ -290,6 +291,9 @@ export default function DoorPanel() {
   const isSlidingDoor = doorType === 'pocket' || doorType === 'barn' || doorType === 'sliding'
   // Single and bi-parting leaves park out of the opening, behind the fixed side panels.
   const isOutboardSliding = doorType === 'sliding' && isOutboardSlidingStyle(node.slidingStyle)
+  // An automatic sliding leaf parks behind its side panel: the panel may be as wide as the leaf
+  // and its frame member, the door's width plus the leaf's lap. Swing sidelights keep their cap.
+  const sidelightMax = isOutboardSliding ? node.width + SLIDING_LEAF_LAP : SIDELIGHT_MAX
   const isBiParting = doorType === 'sliding' && node.slidingStyle === 'bi-parting'
   const isFoldingDoor = doorType === 'folding'
   const isSectionalGarageDoor = doorType === 'garage-sectional'
@@ -488,7 +492,7 @@ export default function DoorPanel() {
             <div className="mt-1 flex flex-col gap-1 border-border/50 border-t pt-1">
               <SliderControl
                 label={i18n._({ id: 'node.door.panel.leftSidelight', message: 'Left sidelight' })}
-                max={SIDELIGHT_MAX}
+                max={sidelightMax}
                 min={0}
                 onChange={(v) => handleUpdate({ sidelightLeft: v > 0 ? v : undefined })}
                 precision={2}
@@ -498,7 +502,7 @@ export default function DoorPanel() {
               />
               <SliderControl
                 label={i18n._({ id: 'node.door.panel.rightSidelight', message: 'Right sidelight' })}
-                max={SIDELIGHT_MAX}
+                max={sidelightMax}
                 min={0}
                 onChange={(v) => handleUpdate({ sidelightRight: v > 0 ? v : undefined })}
                 precision={2}
