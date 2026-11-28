@@ -1,4 +1,4 @@
-import { doorSlidingLeafCount } from '../lib/door-sliding'
+import { doorSlidingLeafCount, SLIDING_LEAF_LAP } from '../lib/door-sliding'
 import type { DoorNode, DoorSegment } from '../schema'
 import { type DoorSlidingStyle, isOutboardSlidingStyle } from '../schema/nodes/door'
 import { type DoorType, defaultDoorSegments } from '../schema/nodes/opening-types'
@@ -195,14 +195,14 @@ export function doorTypeChange(door: DoorNode, type: DoorType): Partial<DoorNode
 /**
  * What an outboard sliding style writes: its leaves, the leaf opening and the fixed side panels
  * the open leaves park behind, sized so the door clears its whole leaf opening (generic market
- * sizes, not from a standard). The bi-parting and telescopic panels stay within the panel's
- * sidelight cap; a single leaf needs a side panel as wide as itself.
+ * sizes, not from a standard). A single leaf's panel is its own width (the leaf laps the jamb), as
+ * wide as the panel's sidelight row lets it be.
  */
 const OUTBOARD_PRESETS: Record<
   Exclude<DoorSlidingStyle, 'patio' | 'bypass'>,
   { leafCount: DoorNode['leafCount']; width: number; sidelight: number; sides: 1 | 2 }
 > = {
-  single: { leafCount: 1, width: 1, sidelight: 1.1, sides: 1 },
+  single: { leafCount: 1, width: 1, sidelight: 1 + SLIDING_LEAF_LAP, sides: 1 },
   'bi-parting': { leafCount: 2, width: 1.1, sidelight: 0.6, sides: 2 },
   telescopic: { leafCount: 3, width: 1.5, sidelight: 0.6, sides: 1 },
   'telescopic-bi-parting': { leafCount: 6, width: 2.4, sidelight: 0.5, sides: 2 },
