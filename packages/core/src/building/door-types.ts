@@ -187,7 +187,7 @@ export function doorTypeChange(door: DoorNode, type: DoorType): Partial<DoorNode
     height,
     position: [door.position[0], height / 2, door.position[2]],
     ...(kept ? doorStyleLook(kept) : {}),
-    ...(outboard ? { sidelightLeft: undefined, sidelightRight: undefined } : {}),
+    ...(outboard ? { sidelightLeft: undefined, sidelightRight: undefined, ...NO_OPERATOR } : {}),
     ...(type === 'sliding' ? { slidingStyle: undefined } : {}),
   }
 }
@@ -222,6 +222,16 @@ const OUTBOARD_PRESETS: Record<
   },
 }
 
+/** What an automatic door's operator, mounting and floor guide write when it stops being one. */
+const NO_OPERATOR = {
+  operator: undefined,
+  operatorHeight: undefined,
+  mounting: undefined,
+  mountingOverlap: undefined,
+  mountingOffset: undefined,
+  floorGuide: undefined,
+} satisfies Partial<DoorNode>
+
 /** The look a sliding style comes with: all glass outboard, the sliding glazing otherwise. */
 function slidingStyleOwnLook(style: DoorSlidingStyle): DoorStyleLook {
   if (isOutboardSlidingStyle(style)) return doorStyleLook('all-glass')
@@ -233,7 +243,9 @@ function slidingStyleOwnLook(style: DoorSlidingStyle): DoorStyleLook {
  * The door panel's Layout row for a sliding door: the style's leaves, written both ways (a door
  * made patio again gets back a count `slidingPanels` draws), an outboard style's size and side
  * panels (patio and bypass have none), and its own look unless the person chose one. A telescopic
- * style takes the preset of `leafCount` when it has one, its first otherwise.
+ * style takes the preset of `leafCount` when it has one, its first otherwise. An outboard style
+ * writes an exposed operator unless the door already had one; a door made patio or bypass drops
+ * its operator, mounting and floor guide.
  */
 export function slidingStyleChange(
   door: DoorNode,
@@ -251,7 +263,9 @@ export function slidingStyleChange(
       leafCount: fromOutboard ? 2 : doorSlidingLeafCount({ ...door, slidingStyle: style }),
       sidelightLeft: undefined,
       sidelightRight: undefined,
-      ...(fromOutboard ? { width: DOOR_TYPE_SIZES.sliding.width, handle: true, ...look } : {}),
+      ...(fromOutboard
+        ? { width: DOOR_TYPE_SIZES.sliding.width, handle: true, ...look, ...NO_OPERATOR }
+        : {}),
     }
   }
   const { sides, presets } = OUTBOARD_PRESETS[style]
@@ -264,6 +278,7 @@ export function slidingStyleChange(
     sidelightLeft: sides === 2 || !parkRight ? preset.sidelight : undefined,
     sidelightRight: sides === 2 || parkRight ? preset.sidelight : undefined,
     handle: false,
+    operator: (isOutboardSlidingStyle(door.slidingStyle) && door.operator) || 'exposed',
     ...look,
   }
 }
