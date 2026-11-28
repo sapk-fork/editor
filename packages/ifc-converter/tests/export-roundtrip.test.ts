@@ -486,8 +486,42 @@ describe('IFC export — automatic sliding doors', () => {
       },
       'AUTOMATIC_BI_PARTING_SLIDING',
     ],
+    [
+      { slidingStyle: 'telescopic', leafCount: 2, sidelightLeft: 0.7, width: 1.2 },
+      'AUTOMATIC_TELESCOPIC_2_LEAF_SLIDING_TO_LEFT',
+    ],
+    [
+      {
+        slidingStyle: 'telescopic',
+        leafCount: 3,
+        slideDirection: 'right',
+        sidelightRight: 0.6,
+        width: 1.5,
+      },
+      'AUTOMATIC_TELESCOPIC_3_LEAF_SLIDING_TO_RIGHT',
+    ],
+    [
+      {
+        slidingStyle: 'telescopic-bi-parting',
+        leafCount: 4,
+        sidelightLeft: 0.6,
+        sidelightRight: 0.6,
+        width: 2,
+      },
+      'AUTOMATIC_TELESCOPIC_4_LEAF_BI_PARTING_SLIDING',
+    ],
+    [
+      {
+        slidingStyle: 'telescopic-bi-parting',
+        leafCount: 6,
+        sidelightLeft: 0.5,
+        sidelightRight: 0.5,
+        width: 2.4,
+      },
+      'AUTOMATIC_TELESCOPIC_6_LEAF_BI_PARTING_SLIDING',
+    ],
   ] as const) {
-    test(`a ${fields.slidingStyle} door exports as USERDEFINED ${userDefined} and re-imports`, async () => {
+    test(`a ${fields.leafCount}-leaf ${fields.slidingStyle} door exports as USERDEFINED ${userDefined} and re-imports`, async () => {
       const nodes = roomWithOpenings()
       nodes.door_front = { ...(nodes.door_front as DoorNode), doorType: 'sliding', ...fields }
       const { ifc } = buildIfcExport({ nodes, projectName: 'Automatic', timestamp: EPOCH })
