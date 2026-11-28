@@ -473,4 +473,23 @@ describe('automatic sliding door plan symbol', () => {
       expect(operatorOutline(geometry)).toHaveLength(0)
     }
   })
+
+  test('break-out leaves leave the plan as it is: same symbol with or without', () => {
+    for (const door of [
+      biParting,
+      {
+        doorType: 'sliding',
+        slidingStyle: 'telescopic',
+        leafCount: 3,
+        frameThickness: 0.02,
+        width: 1.5,
+        sidelightLeft: 0.6,
+      },
+    ] as const) {
+      for (const extra of [{}, { rotation: [0, Math.PI, 0] }] as const)
+        expect(buildDoor({ ...door, ...extra, breakOut: true })).toEqual(
+          buildDoor({ ...door, ...extra }),
+        )
+    }
+  })
 })

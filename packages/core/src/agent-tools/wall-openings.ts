@@ -122,7 +122,7 @@ export const doorDetailFields = {
     .boolean()
     .optional()
     .describe(
-      "An automatic sliding door's emergency break-out (anti-panic) leaves, which swing open when pushed: drawn on the plan, listed in the schedule and exported to IFC as a fire exit door. The reported clearWidth stays the sliding one.",
+      "An automatic sliding door's emergency break-out (anti-panic) leaves, which swing open when pushed: listed in the schedule and exported to IFC as a fire exit door. The reported clearWidth stays the sliding one.",
     ),
 }
 

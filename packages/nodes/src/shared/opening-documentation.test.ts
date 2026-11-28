@@ -153,6 +153,26 @@ describe('opening construction documentation', () => {
     expect(hardware({ slidingStyle: 'patio', operator: 'exposed' })).toBe('Standard')
   })
 
+  test('lists break-out leaves in an automatic door hardware', () => {
+    const { doorA, level, nodes } = fixture()
+    const hardware = (fields: Partial<DoorNode>) =>
+      buildDoorFloorplanSchedule({
+        siblings: [
+          DoorNode.parse({ ...doorA, doorType: 'sliding', handle: false, leafCount: 2, ...fields }),
+        ],
+        nodes,
+        levelId: level.id,
+        unit: 'metric',
+      })?.rows[0]?.cells.hardware
+    expect(hardware({ slidingStyle: 'bi-parting', breakOut: true })).toBe('Break-out')
+    expect(hardware({ slidingStyle: 'bi-parting', operator: 'exposed', breakOut: true })).toBe(
+      'Automatic operator, break-out',
+    )
+    expect(hardware({ slidingStyle: 'bi-parting', breakOut: false })).toBe('Standard')
+    // A patio door's break-out is not read.
+    expect(hardware({ slidingStyle: 'patio', breakOut: true })).toBe('Standard')
+  })
+
   test('includes verified window rough opening, sill, and head heights', () => {
     const { level, nodes, windowA } = fixture()
     const documented = WindowNode.parse({
