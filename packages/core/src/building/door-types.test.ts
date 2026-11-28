@@ -84,3 +84,21 @@ describe("the sliding door panel's Layout row", () => {
     expect(doorStylesOf(apply(modern, 'patio'))).toEqual(['modern'])
   })
 })
+
+test("a type change takes an automatic sliding door's side panels and layout with it", () => {
+  const single = DoorNode.parse({
+    id: 'door_round_trip',
+    position: [2, 1.05, 0],
+    ...doorTypeFields('sliding'),
+  })
+  const automatic = DoorNode.parse({ ...single, ...slidingStyleChange(single, 'single') })
+  const hinged = DoorNode.parse({ ...automatic, ...doorTypeChange(automatic, 'hinged') })
+  expect(hinged.sidelightLeft).toBeUndefined()
+  expect(hinged.sidelightRight).toBeUndefined()
+  const sliding = DoorNode.parse({ ...hinged, ...doorTypeChange(hinged, 'sliding') })
+  expect(sliding.slidingStyle).toBeUndefined()
+  expect(sliding.leafCount).toBe(2)
+  // A swing door's own sidelights stay through a change between swing types.
+  const entry = DoorNode.parse({ id: 'door_entry', sidelightLeft: 0.4 })
+  expect({ ...entry, ...doorTypeChange(entry, 'double') }.sidelightLeft).toBe(0.4)
+})
