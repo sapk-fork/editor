@@ -72,5 +72,8 @@ describe('IFC automatic sliding door semantics', () => {
       leafCount: 2,
     })
     expect(doorStyleFromIfcOperation('USERDEFINED', 'garage-tiltup')).toEqual({})
+    // Only the values the exporter writes: another automatic operation is not a single leaf.
+    expect(doorStyleFromIfcOperation('USERDEFINED', 'AUTOMATIC_REVOLVING')).toEqual({})
+    expect(doorStyleFromIfcOperation('USERDEFINED', 'toString')).toEqual({})
   })
 })
