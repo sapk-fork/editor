@@ -222,7 +222,7 @@ const OUTBOARD_PRESETS: Record<
   },
 }
 
-/** What an automatic door's operator, mounting and floor guide write when it stops being one. */
+/** What an automatic door's operator fields and break-out write when it stops being one. */
 const NO_OPERATOR = {
   operator: undefined,
   operatorHeight: undefined,
@@ -230,6 +230,7 @@ const NO_OPERATOR = {
   mountingOverlap: undefined,
   mountingOffset: undefined,
   floorGuide: undefined,
+  breakOut: undefined,
 } satisfies Partial<DoorNode>
 
 /** The look a sliding style comes with: all glass outboard, the sliding glazing otherwise. */

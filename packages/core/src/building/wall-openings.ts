@@ -291,6 +291,7 @@ export type WallOpeningInput = {
   mountingOverlap?: number
   mountingOffset?: number
   floorGuide?: DoorNode['floorGuide']
+  breakOut?: boolean
   sillHeight?: number
   hingesSide?: 'left' | 'right'
   handleStyle?: DoorNode['handleStyle']
@@ -691,6 +692,7 @@ export function planWallOpening(nodes: Nodes, input: WallOpeningInput) {
           mountingOverlap: input.mountingOverlap,
           mountingOffset: input.mountingOffset,
           floorGuide: input.floorGuide,
+          breakOut: input.breakOut,
           ...(input.style ? doorStyleLook(input.style as DoorStyle) : {}),
           ...(input.doorType ? { doorType: input.doorType } : {}),
           ...(input.openingKind ? { openingKind: input.openingKind } : {}),

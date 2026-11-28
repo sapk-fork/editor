@@ -39,6 +39,7 @@ export const authorSceneOpening = z.object({
   mountingOverlap: doorDetailFields.mountingOverlap,
   mountingOffset: doorDetailFields.mountingOffset,
   floorGuide: doorDetailFields.floorGuide,
+  breakOut: doorDetailFields.breakOut,
   ...windowDetailFields,
   kind: z
     .enum(['door', 'window', 'passage'])

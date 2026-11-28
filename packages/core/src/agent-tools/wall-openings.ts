@@ -118,6 +118,12 @@ export const doorDetailFields = {
     .describe(
       "How an automatic sliding door's leaves are guided at the floor: guide pins by the jambs (default), a floor track, or none.",
     ),
+  breakOut: z
+    .boolean()
+    .optional()
+    .describe(
+      "An automatic sliding door's emergency break-out (anti-panic) leaves, which swing open when pushed: drawn on the plan, listed in the schedule and exported to IFC as a fire exit door. The reported clearWidth stays the sliding one.",
+    ),
 }
 
 export const addDoorTool = {
@@ -333,10 +339,25 @@ const openingOutput = {
   achieved: achievedOutput,
 }
 
+/** An automatic sliding door's passage fully open (`doorClearWidth`); absent for other doors. */
+export const doorClearWidthOutput = {
+  clearWidth: z
+    .number()
+    .optional()
+    .describe("An automatic sliding door's clear width fully open, in metres."),
+  clearSpan: z
+    .object({ left: z.number(), right: z.number() })
+    .optional()
+    .describe(
+      'Where that passage lies, metres along the door from its centre (off-centre for a single leaf or uneven side panels).',
+    ),
+}
+
 export const addDoorOutput = {
   doorId: z.string(),
   ...openingOutput,
   sillHeight: z.number().optional(),
+  ...doorClearWidthOutput,
 }
 
 export const addWindowOutput = {

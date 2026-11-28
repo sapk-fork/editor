@@ -38,6 +38,7 @@ type OpeningSpec = Pick<
   | 'mountingOverlap'
   | 'mountingOffset'
   | 'floorGuide'
+  | 'breakOut'
   | 'windowType'
   | 'columns'
   | 'rows'
