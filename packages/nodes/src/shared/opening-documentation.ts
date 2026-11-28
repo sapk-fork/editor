@@ -7,6 +7,7 @@ import type {
   WindowNode,
 } from '@pascal-app/core'
 import {
+  doorBreakOut,
   doorHandleStyle,
   doorOperator,
   type FloorplanSchedule,
@@ -647,6 +648,7 @@ function doorHardware(door: DoorNode): string {
   if (door.panicBar) hardware.push(hardware.length ? 'panic bar' : 'Panic bar')
   if (doorOperator(door))
     hardware.push(hardware.length ? 'automatic operator' : 'Automatic operator')
+  if (doorBreakOut(door)) hardware.push(hardware.length ? 'break-out' : 'Break-out')
   return hardware.length > 0 ? hardware.join(', ') : 'Standard'
 }
 

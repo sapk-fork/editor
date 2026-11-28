@@ -6,6 +6,7 @@ import type {
   WallNode,
 } from '@pascal-app/core'
 import {
+  doorBreakOut,
   getDoorOpeningSize,
   getDoorOperatorBox,
   getSlidingLeaves,
@@ -503,6 +504,34 @@ export function buildDoorFloorplan(node: DoorNode, ctx: GeometryContext): Floorp
         strokeDasharray: '2 3',
         vectorEffect: 'non-scaling-stroke',
       })
+    }
+    // Break-out leaves: each closed leaf swings a quarter turn about its parking-side edge, toward
+    // the door's front face (flip the door to break out the other way), dashed as a swing arc.
+    if (doorBreakOut(node)) {
+      const ARC_STEPS = 12
+      for (const leaf of leaves) {
+        const z = slidingTrackZ(node, leaf.track, depth) + SLIDING_LEAF_DEPTH / 2
+        const dir = leaf.side === 'left' ? -1 : 1
+        const hinge = leaf.x + (dir * leaf.width) / 2
+        const points = Array.from({ length: ARC_STEPS + 1 }, (_, i) => {
+          const angle = (i / ARC_STEPS) * (Math.PI / 2)
+          return at(hinge - dir * leaf.width * Math.cos(angle), z + leaf.width * Math.sin(angle))
+        })
+        const [hx, hz] = at(hinge, z)
+        const [tx, tz] = points.at(-1)!
+        children.push({
+          kind: 'path',
+          d:
+            `M ${points.map(([x, y]) => `${x} ${y}`).join(' L ')} ` + `M ${hx} ${hz} L ${tx} ${tz}`,
+          fill: 'none',
+          stroke: accentColor,
+          strokeWidth: showSelectedChrome ? 1.4 : 1,
+          strokeOpacity: 0.85,
+          strokeDasharray: '5 4',
+          strokeLinecap: 'round',
+          vectorEffect: 'non-scaling-stroke',
+        })
+      }
     }
     // One arrow per moving side, from its leading edge toward where it parks, clear of the leaves.
     const arrowZ = Math.max(front, halfDepth) + Math.max(0.08, halfWidth * 0.18)

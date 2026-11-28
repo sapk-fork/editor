@@ -473,4 +473,65 @@ describe('automatic sliding door plan symbol', () => {
       expect(operatorOutline(geometry)).toHaveLength(0)
     }
   })
+
+  const breakOutArcs = (geometry: FloorplanGeometry[]) =>
+    geometry.flatMap((item) => {
+      if (item.kind !== 'path' || item.strokeDasharray !== '5 4') return []
+      const values = item.d.match(/-?\d+(\.\d+)?(e-?\d+)?/g)!.map(Number)
+      const xs = values.filter((_, i) => i % 2 === 0)
+      const zs = values.filter((_, i) => i % 2 === 1)
+      return [
+        {
+          minX: Math.min(...xs),
+          maxX: Math.max(...xs),
+          minZ: Math.min(...zs),
+          maxZ: Math.max(...zs),
+        },
+      ]
+    })
+
+  test('break-out leaves swing a dashed quarter arc from their parking-side edge', () => {
+    const arcs = breakOutArcs(buildDoor({ ...biParting, breakOut: true }))
+    expect(arcs).toHaveLength(2)
+    // Each 0.56 m leaf (half the 1.06 m leaf opening and its lap) is hinged at its outer edge and
+    // swings to the front face, past its track (0.05 m) and half its depth.
+    const [left, right] = arcs.sort((a, b) => a.minX - b.minX)
+    expect(left!.minX).toBeCloseTo(2 - 0.56, 6)
+    expect(left!.maxX).toBeCloseTo(2, 6)
+    expect(right!.minX).toBeCloseTo(2, 6)
+    expect(right!.maxX).toBeCloseTo(2 + 0.56, 6)
+    for (const arc of arcs) {
+      expect(arc.minZ).toBeCloseTo(0.07, 6)
+      expect(arc.maxZ).toBeCloseTo(0.07 + 0.56, 6)
+    }
+    // A telescopic door draws one per leaf.
+    expect(
+      breakOutArcs(
+        buildDoor({
+          doorType: 'sliding',
+          slidingStyle: 'telescopic',
+          leafCount: 3,
+          frameThickness: 0.02,
+          width: 1.5,
+          sidelightLeft: 0.6,
+          breakOut: true,
+        }),
+      ),
+    ).toHaveLength(3)
+  })
+
+  test('a door turned the other way breaks out to the other face; no arc without break-out', () => {
+    const flipped = breakOutArcs(
+      buildDoor({ ...biParting, breakOut: true, rotation: [0, Math.PI, 0] }),
+    )
+    expect(flipped).toHaveLength(2)
+    for (const arc of flipped) expect(arc.maxZ).toBeCloseTo(-0.07, 6)
+    expect(breakOutArcs(buildDoor(biParting))).toHaveLength(0)
+    // A patio door's break-out is not read.
+    expect(
+      breakOutArcs(
+        buildDoor({ doorType: 'sliding', slidingStyle: 'patio', leafCount: 2, breakOut: true }),
+      ),
+    ).toHaveLength(0)
+  })
 })

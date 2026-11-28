@@ -1,7 +1,12 @@
 import { expect, test } from 'bun:test'
 import { type AnyNode, type AnyNodeId, DoorNode, useScene } from '@pascal-app/core'
 import { useViewer } from '@pascal-app/viewer'
-import { control, renderPanelControls, sections } from '../__tests__/panel-controls'
+import {
+  control,
+  renderPanelControls,
+  renderPanelMarkup,
+  sections,
+} from '../__tests__/panel-controls'
 import DoorPanel from './panel'
 
 function select(door: DoorNode) {
@@ -288,6 +293,51 @@ test('an automatic door picks its operator, mounting and floor guide', () => {
   segmented('Slide', 'bypass')!.onChange('patio')
   for (const field of ['operator', 'mounting', 'floorGuide'] as const)
     expect(live('door_operator')[field]).toBeUndefined()
+})
+
+test('an automatic door shows its clear width fully open, read only', () => {
+  const clearWidth = () =>
+    renderPanelMarkup(<DoorPanel />).match(/Clear width<\/span><span[^>]*>([^<]*)</)?.[1]
+  select(
+    DoorNode.parse({
+      id: 'door_clear',
+      doorType: 'sliding',
+      slidingStyle: 'single',
+      leafCount: 1,
+      slideDirection: 'right',
+      frameThickness: 0.02,
+      width: 1,
+      sidelightRight: 0.6,
+      operationState: 0.3,
+    }),
+  )
+  // getDoorClearSpan at t = 1, whatever the slider shows: 0.96 m less the 0.41 m left in it.
+  expect(clearWidth()).toBe('0.55m')
+  expect(control(render(), 'SliderControl', 'Slide', 'Open').value).toBe(30)
+  // No control writes it.
+  expect(render().some((c) => c.props.label === 'Clear width')).toBe(false)
+  useScene.getState().updateNode('door_clear' as AnyNodeId, { sidelightRight: 1.1 })
+  expect(clearWidth()).toBe('0.96m')
+  // Patio and swing doors show none.
+  select(DoorNode.parse({ id: 'door_patio', doorType: 'sliding', leafCount: 2 }))
+  expect(clearWidth()).toBeUndefined()
+  select(DoorNode.parse({ id: 'door_swing', doorType: 'hinged' }))
+  expect(clearWidth()).toBeUndefined()
+})
+
+test('an automatic door toggles break-out leaves in its hardware', () => {
+  select(DoorNode.parse({ id: 'door_breakout', doorType: 'sliding', leafCount: 2 }))
+  expect(shown('Hardware', 'Break-out (anti-panic)')).toBe(false)
+  segmented('Slide', 'bypass')!.onChange('bi-parting')
+  const toggle = () => control(render(), 'ToggleControl', 'Hardware', 'Break-out (anti-panic)')
+  expect(toggle().checked).toBe(false)
+  toggle().onChange(true)
+  expect(live('door_breakout').breakOut).toBe(true)
+  expect(toggle().checked).toBe(true)
+  // Unchecked, nothing is stored.
+  toggle().onChange(false)
+  expect(live('door_breakout')).not.toHaveProperty('breakOut', false)
+  expect(live('door_breakout').breakOut).toBeUndefined()
 })
 
 test('a folding door folds 2, 4, 6 or 8 panels', () => {
