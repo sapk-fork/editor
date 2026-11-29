@@ -7,6 +7,7 @@ import {
   type Collection,
   type ColumnNode,
   type DoorNode,
+  getDoorClearSpan,
   getLevelElevations,
   ItemNode,
   type SlabNode,
@@ -637,6 +638,96 @@ describe('IFC export — automatic sliding doors', () => {
         glazed,
       ])
     }
+  })
+
+  test('side panels and transom round-trip as standard door panel and lining properties', async () => {
+    const bounded = (span: { left: number; right: number }) => span.right - span.left
+    for (const fields of [
+      {
+        slidingStyle: 'bi-parting',
+        leafCount: 2,
+        sidelightLeft: 0.6,
+        sidelightRight: 0.6,
+        transomHeight: 0.4,
+        width: 1.1,
+      },
+      // Uneven side panels put the leaf opening off the cutout's centre.
+      {
+        slidingStyle: 'single',
+        leafCount: 1,
+        slideDirection: 'right',
+        sidelightRight: 1.1,
+        transomHeight: 0.3,
+      },
+    ] as const) {
+      const nodes = roomWithOpenings()
+      const exported = {
+        ...(nodes.door_front as DoorNode),
+        doorType: 'sliding',
+        operator: 'exposed',
+        ...fields,
+      } as DoorNode
+      nodes.door_front = exported
+      const { ifc } = buildIfcExport({ nodes, projectName: 'Side panels', timestamp: EPOCH })
+      expectWellFormedStep(ifc)
+      const modelID = openModel(ifc)
+      try {
+        const panels = idsOf(modelID, WebIFC.IFCDOORPANELPROPERTIES).map((id) =>
+          api.GetLine(modelID, id),
+        )
+        const fixed = panels.filter((panel) => panel.PanelOperation.value === 'FIXEDPANEL')
+        expect(fixed.map((panel) => panel.PanelPosition.value).sort()).toEqual(
+          [
+            ...('sidelightLeft' in fields ? ['LEFT'] : []),
+            ...('sidelightRight' in fields ? ['RIGHT'] : []),
+          ].sort(),
+        )
+        const [lining] = idsOf(modelID, WebIFC.IFCDOORLININGPROPERTIES).map((id) =>
+          api.GetLine(modelID, id),
+        )
+        expect(lining.TransomOffset.value).toBeCloseTo(exported.height, MM)
+      } finally {
+        api.CloseModel(modelID)
+      }
+      const [door] = nodesOf<DoorNode>(await reimport(ifc), 'door')
+      expect(door).toMatchObject({ slidingStyle: fields.slidingStyle, operator: 'exposed' })
+      expect(door!.width).toBeCloseTo(exported.width, MM)
+      expect(door!.height).toBeCloseTo(exported.height, MM)
+      expect(door!.sidelightLeft ?? 0).toBeCloseTo(exported.sidelightLeft ?? 0, MM)
+      expect(door!.sidelightRight ?? 0).toBeCloseTo(exported.sidelightRight ?? 0, MM)
+      expect(door!.transomHeight ?? 0).toBeCloseTo(exported.transomHeight ?? 0, MM)
+      // The leaf opening comes back where it was in the wall, not at the cutout's centre.
+      expect(door!.position[0]).toBeCloseTo(exported.position[0], MM)
+      const clear = bounded(getDoorClearSpan(door!))
+      expect(clear).toBeGreaterThan(0)
+      expect(clear).toBeCloseTo(bounded(getDoorClearSpan(exported)), MM)
+    }
+  })
+
+  test("a swing door's sidelights and transom take the same path back", async () => {
+    const nodes = roomWithOpenings()
+    const exported = {
+      ...(nodes.door_front as DoorNode),
+      sidelightLeft: 0.4,
+      transomHeight: 0.5,
+    }
+    nodes.door_front = exported
+    const { ifc } = buildIfcExport({ nodes, projectName: 'Sidelight', timestamp: EPOCH })
+    const [door] = nodesOf<DoorNode>(await reimport(ifc), 'door')
+    expect(door).toMatchObject({ doorType: 'hinged', hingesSide: 'right' })
+    expect(door!.width).toBeCloseTo(0.9, MM)
+    expect(door!.height).toBeCloseTo(2.1, MM)
+    expect(door!.sidelightLeft).toBeCloseTo(0.4, MM)
+    expect(door!.sidelightRight ?? 0).toBe(0)
+    expect(door!.transomHeight).toBeCloseTo(0.5, MM)
+    expect(door!.position[0]).toBeCloseTo(exported.position[0], MM)
+  })
+
+  test('a door without side panels or transom writes no panel or lining properties', () => {
+    const nodes = roomWithOpenings()
+    const { ifc } = buildIfcExport({ nodes, projectName: 'Plain', timestamp: EPOCH })
+    expect(ifc).not.toContain('IFCDOORPANELPROPERTIES')
+    expect(ifc).not.toContain('IFCDOORLININGPROPERTIES')
   })
 
   test('patio and bypass doors keep their standard sliding operations', () => {
