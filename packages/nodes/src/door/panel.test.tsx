@@ -372,3 +372,35 @@ test('every automatic layout edits its leaves in the Segments section, as a swin
     expect(live('door_auto_segments').leafCount).toBe(count)
   }
 })
+
+test('every automatic layout toggles its pull in the hardware; patio and bypass do not', () => {
+  for (const [style, count] of [
+    ['single', 1],
+    ['bi-parting', 2],
+    ['telescopic', 3],
+    ['telescopic-bi-parting', 4],
+  ] as const) {
+    const sliding = DoorNode.parse({ id: 'door_auto_pull', ...doorTypeFields('sliding') })
+    select(DoorNode.parse({ ...sliding, ...slidingStyleChange(sliding, style, count) }))
+    const toggle = () => control(render(), 'ToggleControl', 'Hardware', 'Enable handle')
+    // An automatic layout comes without one; the toggle adds it.
+    expect(toggle().checked).toBe(false)
+    expect(shown('Hardware', 'Height')).toBe(false)
+    toggle().onChange(true)
+    expect(live('door_auto_pull').handle).toBe(true)
+    control(render(), 'SliderControl', 'Hardware', 'Height').onChange(1.1)
+    expect(live('door_auto_pull').handleHeight).toBe(1.1)
+    toggle().onChange(false)
+    expect(live('door_auto_pull').handle).toBe(false)
+    expect(shown('Hardware', 'Height')).toBe(false)
+    // A flush pull has no lever or knob to pick, and no closer or panic bar.
+    expect(handleStyle()).toBeUndefined()
+    expect(shown('Hardware', 'Door closer')).toBe(false)
+    expect(shown('Hardware', 'Panic bar')).toBe(false)
+  }
+  for (const style of ['patio', 'bypass'] as const) {
+    const sliding = DoorNode.parse({ id: 'door_inline_pull', ...doorTypeFields('sliding') })
+    select(DoorNode.parse({ ...sliding, ...slidingStyleChange(sliding, style, 2) }))
+    expect(shown('Hardware', 'Enable handle')).toBe(false)
+  }
+})
