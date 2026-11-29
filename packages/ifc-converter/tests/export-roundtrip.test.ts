@@ -700,27 +700,37 @@ describe('IFC export — automatic sliding doors', () => {
       expect(door!.position[0]).toBeCloseTo(exported.position[0], MM)
       const clear = bounded(getDoorClearSpan(door!))
       expect(clear).toBeGreaterThan(0)
-      expect(clear).toBeCloseTo(bounded(getDoorClearSpan(exported)), MM)
+      // IFC has no frame thickness: the importer gives every door its own.
+      const frameThickness = door!.frameThickness
+      expect(clear).toBeCloseTo(bounded(getDoorClearSpan({ ...exported, frameThickness })), MM)
     }
   })
 
   test("a swing door's sidelights and transom take the same path back", async () => {
-    const nodes = roomWithOpenings()
-    const exported = {
-      ...(nodes.door_front as DoorNode),
-      sidelightLeft: 0.4,
-      transomHeight: 0.5,
+    // A leaf turned to face the other way comes back unturned: its side panel is then on its right.
+    for (const [rotation, left, right] of [
+      [0, 0.4, 0],
+      [Math.PI, 0, 0.4],
+    ] as const) {
+      const nodes = roomWithOpenings()
+      const exported: DoorNode = {
+        ...(nodes.door_front as DoorNode),
+        rotation: [0, rotation, 0],
+        sidelightLeft: 0.4,
+        transomHeight: 0.5,
+      }
+      nodes.door_front = exported
+      const { ifc } = buildIfcExport({ nodes, projectName: 'Sidelight', timestamp: EPOCH })
+      const [door] = nodesOf<DoorNode>(await reimport(ifc), 'door')
+      expect(door).toMatchObject({ doorType: 'hinged' })
+      expect(door!.width).toBeCloseTo(0.9, MM)
+      expect(door!.height).toBeCloseTo(2.1, MM)
+      expect(door!.sidelightLeft ?? 0).toBeCloseTo(left, MM)
+      expect(door!.sidelightRight ?? 0).toBeCloseTo(right, MM)
+      expect(door!.transomHeight).toBeCloseTo(0.5, MM)
+      // The leaf, and so its cutout, stays where it was in the wall.
+      expect(door!.position[0]).toBeCloseTo(exported.position[0], MM)
     }
-    nodes.door_front = exported
-    const { ifc } = buildIfcExport({ nodes, projectName: 'Sidelight', timestamp: EPOCH })
-    const [door] = nodesOf<DoorNode>(await reimport(ifc), 'door')
-    expect(door).toMatchObject({ doorType: 'hinged', hingesSide: 'right' })
-    expect(door!.width).toBeCloseTo(0.9, MM)
-    expect(door!.height).toBeCloseTo(2.1, MM)
-    expect(door!.sidelightLeft).toBeCloseTo(0.4, MM)
-    expect(door!.sidelightRight ?? 0).toBe(0)
-    expect(door!.transomHeight).toBeCloseTo(0.5, MM)
-    expect(door!.position[0]).toBeCloseTo(exported.position[0], MM)
   })
 
   test('a door without side panels or transom writes no panel or lining properties', () => {

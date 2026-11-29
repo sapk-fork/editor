@@ -44,7 +44,12 @@ import {
   wallSupportForNodes,
   type ZoneNode,
 } from '@pascal-app/core'
-import { doorGlazingFraction, doorOperationForIfc } from './door-operation'
+import {
+  doorGlazingFraction,
+  doorLightsForIfc,
+  doorOperationForIfc,
+  doorPanelOperationForIfc,
+} from './door-operation'
 import {
   bool,
   cleanRing,
@@ -222,10 +227,11 @@ function meshClassFor(node: AnyNode): ElementClass {
         tail: (tag, node) => {
           const door = node as DoorNode
           const operation = doorOperationForIfc(door)
+          const lights = doorLightsForIfc(door)
           return [
             tag,
-            door.height,
-            door.width,
+            lights.overallHeight,
+            lights.overallWidth,
             enumValue('DOOR'),
             enumValue(operation.operationType),
             operation.userDefined ?? null,
@@ -246,6 +252,46 @@ function meshClassFor(node: AnyNode): ElementClass {
       }
     default:
       return PROXY
+  }
+}
+
+/**
+ * A door's side panels and transom as the standard IFC4 predefined property sets: a FIXEDPANEL
+ * IfcDoorPanelProperties per side panel, its PanelWidth the share of the overall width, with the
+ * leaves between them as the MIDDLE panel, sides as the wall runs, and IfcDoorLiningProperties.TransomOffset, the leaves'
+ * height above the door's bottom. Nothing is written for a door without either.
+ */
+function writeDoorLights(model: IfcModel, door: DoorNode, fill: StepRef) {
+  const lights = doorLightsForIfc(door)
+  if (lights.sidelightLeft > 0 || lights.sidelightRight > 0) {
+    // The IfcDoor keeps the wall's axes: a leaf turned to face the other way has its left side
+    // panel on the wall's right.
+    const [left, right] =
+      openingHostFacing(door) > 0
+        ? [lights.sidelightLeft, lights.sidelightRight]
+        : [lights.sidelightRight, lights.sidelightLeft]
+    const panels: Array<[string, string, number]> = [
+      ['LEFT', 'FIXEDPANEL', left],
+      ['MIDDLE', doorPanelOperationForIfc(door), door.width],
+      ['RIGHT', 'FIXEDPANEL', right],
+    ]
+    for (const [position, operation, width] of panels) {
+      if (width <= 0) continue
+      model.predefinedPropertySet(
+        `${door.id}:panel:${position}`,
+        'IFCDOORPANELPROPERTIES',
+        [null, enumValue(operation), width / lights.overallWidth, enumValue(position), null],
+        [fill],
+      )
+    }
+  }
+  if (lights.transomHeight > 0) {
+    model.predefinedPropertySet(
+      `${door.id}:lining`,
+      'IFCDOORLININGPROPERTIES',
+      [null, null, null, null, null, door.height, null, null, null, null, null, null, null],
+      [fill],
+    )
   }
 }
 
@@ -1173,6 +1219,7 @@ export function buildIfcExport(input: IfcExportInput): IfcExportResult {
             ],
             [fill],
           )
+          writeDoorLights(model, opening as DoorNode, fill)
         } else {
           model.propertySet(opening.id, 'Pset_WindowCommon', [['IsExternal', external]], [fill])
         }

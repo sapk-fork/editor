@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { DoorNode } from '@pascal-app/core'
-import { doorGlazingStyle, doorStyleFromIfcOperation } from '../src/door-semantics'
+import { doorGlazingStyle, doorLightsStyle, doorStyleFromIfcOperation } from '../src/door-semantics'
 import { doorOperationForIfc } from '../src/export/door-operation'
 
 function door(overrides: Record<string, unknown> = {}) {
@@ -115,5 +115,44 @@ describe('IFC automatic sliding door semantics', () => {
         DoorNode.parse({ doorType: 'sliding', slidingStyle: 'patio', leafCount: 3 }),
       ),
     ).toEqual({ operationType: 'DOUBLE_DOOR_SLIDING' })
+  })
+
+  it('reads FIXEDPANEL door panels and the transom offset as side panels and transom', () => {
+    const lights = {
+      panels: [
+        { operation: 'FIXEDPANEL', position: 'LEFT', width: 0.25 },
+        { operation: 'SLIDING', position: 'MIDDLE', width: 0.5 },
+        { operation: 'FIXEDPANEL', position: 'RIGHT', width: 0.25 },
+      ],
+      transomOffset: 2.1,
+    }
+    const bipart = door({
+      doorType: 'sliding',
+      slidingStyle: 'bi-parting',
+      leafCount: 2,
+      width: 2.4,
+      height: 2.5,
+      position: [3, 1.25, 0],
+    })
+    const style = doorLightsStyle(bipart, lights, true)
+    expect(style.width).toBeCloseTo(1.2)
+    expect(style.sidelightLeft).toBeCloseTo(0.6)
+    expect(style.sidelightRight).toBeCloseTo(0.6)
+    expect(style.height).toBeCloseTo(2.1)
+    expect(style.transomHeight).toBeCloseTo(0.4)
+    expect(style.position![0]).toBeCloseTo(3)
+    expect(style.position![1]).toBeCloseTo(1.05)
+  })
+
+  it('leaves a door whose family has no fixed lights, or no panel properties, at its overall size', () => {
+    const lights = {
+      panels: [{ operation: 'FIXEDPANEL', position: 'LEFT', width: 0.3 }],
+      transomOffset: 2,
+    }
+    expect(doorLightsStyle(door({ doorType: 'pocket', width: 1.2 }), lights, true)).toEqual({})
+    expect(doorLightsStyle(door({ doorType: 'hinged' }), { panels: [] }, true)).toEqual({})
+    // Side panels wider than the door leave its leaves nothing: they are not read.
+    const wide = { panels: [{ operation: 'FIXEDPANEL', position: 'LEFT', width: 1 }] }
+    expect(doorLightsStyle(door({ doorType: 'hinged' }), wide, true)).toEqual({})
   })
 })

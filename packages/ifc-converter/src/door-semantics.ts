@@ -1,4 +1,9 @@
-import { type DoorNode, isOutboardSlidingStyle } from '@pascal-app/core'
+import {
+  type DoorNode,
+  getDoorOpeningSize,
+  isOutboardSlidingStyle,
+  openingHostFacing,
+} from '@pascal-app/core'
 
 type DoorStyle = Partial<DoorNode>
 
@@ -133,4 +138,66 @@ export function doorDriveStyle(door: DoorNode, hasDrive: unknown): DoorStyle {
   return powered && door.doorType === 'sliding' && isOutboardSlidingStyle(door.slidingStyle)
     ? { operator: 'exposed' }
     : {}
+}
+
+/** A door's IFC4 IfcDoorPanelProperties and IfcDoorLiningProperties.TransomOffset (metres). */
+export type IfcDoorLights = {
+  panels: Array<{ operation?: unknown; position?: unknown; width?: unknown }>
+  transomOffset?: number
+}
+
+/**
+ * The fixed side panels and transom of a door whose overall size spans them: each FIXEDPANEL
+ * IfcDoorPanelProperties at the LEFT or RIGHT is a side panel of its PanelWidth share of the overall
+ * width, and the lining's TransomOffset the leaves' height under the transom. The leaves keep the
+ * rest. A family without side panels or transom, or panels that leave the leaves no width, keep
+ * the overall size. `cutCentred`: the door was placed at its cutout's centre, not its leaves'.
+ */
+export function doorLightsStyle(
+  door: DoorNode,
+  lights: IfcDoorLights,
+  cutCentred: boolean,
+): DoorStyle {
+  const share = (position: string) =>
+    lights.panels
+      .filter(
+        (panel) =>
+          String(panel.operation ?? '').toUpperCase() === 'FIXEDPANEL' &&
+          String(panel.position ?? '').toUpperCase() === position,
+      )
+      .reduce((sum, panel) => {
+        const width = Number(panel.width)
+        return Number.isFinite(width) && width > 0 ? sum + width : sum
+      }, 0)
+  const sidelightLeft = share('LEFT') * door.width
+  const sidelightRight = share('RIGHT') * door.width
+  const offset = lights.transomOffset
+  const transomHeight =
+    offset !== undefined && offset > 0 && offset < door.height ? door.height - offset : 0
+  const width = door.width - sidelightLeft - sidelightRight
+  const sides = sidelightLeft + sidelightRight > 0 && width > 0
+  if (!sides && transomHeight === 0) return {}
+
+  const style: DoorStyle = {
+    ...(sides ? { width, sidelightLeft, sidelightRight } : {}),
+    ...(transomHeight > 0 ? { height: door.height - transomHeight, transomHeight } : {}),
+  }
+  // Only a family that frames its leaves with fixed lights takes them: its cutout keeps the size.
+  const next = { ...door, ...style }
+  const size = getDoorOpeningSize(next)
+  if (
+    Math.abs(size.width - door.width) > 1e-6 ||
+    Math.abs(size.height - size.headHeight - door.height) > 1e-6
+  ) {
+    return {}
+  }
+  const [x, y, z] = door.position
+  return {
+    ...style,
+    position: [
+      cutCentred ? x + size.leafOffsetX * openingHostFacing(next) : x,
+      y - transomHeight / 2,
+      z,
+    ],
+  }
 }

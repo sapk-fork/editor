@@ -29,7 +29,13 @@ import * as WebIFC from 'web-ifc'
 import { extractBeamGeometry } from './beam-geometry'
 import { type IfcConversionSimplificationOptions, simplifyConvertedSceneGraph } from './cleanup'
 import { importCollections } from './collections'
-import { doorDriveStyle, doorGlazingStyle, doorStyleFromIfcOperation } from './door-semantics'
+import {
+  doorDriveStyle,
+  doorGlazingStyle,
+  doorLightsStyle,
+  doorStyleFromIfcOperation,
+  type IfcDoorLights,
+} from './door-semantics'
 import {
   emptyConversionReport,
   type IfcConversionReport,
@@ -2718,6 +2724,17 @@ export async function convertIfcToPascalWithReport(
     }
   }
 
+  // Door panel and lining properties: IFC4 predefined property sets, not IfcPropertySets.
+  const doorLights = new Map<number, IfcDoorLights>()
+  const doorLightsOf = (expressID: number) => {
+    let lights = doorLights.get(expressID)
+    if (!lights) {
+      lights = { panels: [] }
+      doorLights.set(expressID, lights)
+    }
+    return lights
+  }
+
   // Property sets via IFCRELDEFINESBYPROPERTIES
   try {
     const relDefines = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCRELDEFINESBYPROPERTIES)
@@ -2727,6 +2744,25 @@ export async function convertIfcToPascalWithReport(
         if (!rel.RelatedObjects || !rel.RelatingPropertyDefinition?.value) continue
         const psetId = rel.RelatingPropertyDefinition.value
         const pset = ifcApi.GetLine(modelID, psetId)
+        if (
+          pset.type === WebIFC.IFCDOORPANELPROPERTIES ||
+          pset.type === WebIFC.IFCDOORLININGPROPERTIES
+        ) {
+          for (const objRef of rel.RelatedObjects) {
+            if (!doorExpressIds.has(objRef.value)) continue
+            const lights = doorLightsOf(objRef.value)
+            if (pset.type === WebIFC.IFCDOORPANELPROPERTIES) {
+              lights.panels.push({
+                operation: pset.PanelOperation?.value,
+                position: pset.PanelPosition?.value,
+                width: pset.PanelWidth?.value,
+              })
+            } else if (pset.TransomOffset?.value != null) {
+              lights.transomOffset = pset.TransomOffset.value * unitFactor
+            }
+          }
+          continue
+        }
         const psetName = pset.Name?.value ?? 'Properties'
 
         const props: Record<string, string | number | boolean> = {}
@@ -2778,12 +2814,17 @@ export async function convertIfcToPascalWithReport(
 
   // Door presentation is derived only from standardized IFC semantics.
   // OperationType is available on IfcDoor itself; glazing is conventionally
-  // carried by Pset_DoorCommon.GlazingAreaFraction.
+  // carried by Pset_DoorCommon.GlazingAreaFraction; fixed side panels and the
+  // transom by IfcDoorPanelProperties and IfcDoorLiningProperties.
   for (const node of Object.values(nodes)) {
     if (node.type !== 'door') continue
     const common = meta(node).properties?.Pset_DoorCommon
     Object.assign(node, doorGlazingStyle(node, common?.GlazingAreaFraction))
     Object.assign(node, doorDriveStyle(node, common?.HasDrive))
+    const m = meta(node)
+    const lights = m.expressID === undefined ? undefined : doorLights.get(m.expressID)
+    // A door read through its opening sits at the cutout's centre; one read alone, at its own.
+    if (lights) Object.assign(node, doorLightsStyle(node, lights, m.hostWallExpressID != null))
   }
 
   // Materials via IFCRELASSOCIATESMATERIAL

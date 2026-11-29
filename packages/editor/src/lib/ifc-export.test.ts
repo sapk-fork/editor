@@ -203,7 +203,14 @@ for (const rotationY of [0, Math.PI]) {
     )
     expect(data).toMatch(/IFCRECTANGLEPROFILEDEF\([^\n]*,1\.8,0\.4\)/)
     expect(data).toMatch(/IFCEXTRUDEDAREASOLID\([^\n]*,2\.5\)/)
-    expect(data).toMatch(/IFCDOOR\([^\n]*,2\.1,1\.,\.DOOR\./)
+    // The door's overall size spans its fixed lights, as its panel and lining properties share it.
+    expect(data).toMatch(/IFCDOOR\([^\n]*,2\.5,1\.8,\.DOOR\./)
+    expect(data).toMatch(
+      rotationY === 0
+        ? /IFCDOORPANELPROPERTIES\([^\n]*\.FIXEDPANEL\.,0\.166666667,\.LEFT\./
+        : /IFCDOORPANELPROPERTIES\([^\n]*\.FIXEDPANEL\.,0\.166666667,\.RIGHT\./,
+    )
+    expect(data).toMatch(/IFCDOORLININGPROPERTIES\([^\n]*,2\.1,/)
     expect(data).toContain(
       rotationY === 0 ? 'IFCCARTESIANPOINT((2.6,0.,0.))' : 'IFCCARTESIANPOINT((2.4,0.,0.))',
     )

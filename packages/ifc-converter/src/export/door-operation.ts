@@ -1,4 +1,4 @@
-import { type DoorNode, doorSlidingLeafCount } from '@pascal-app/core'
+import { type DoorNode, doorSlidingLeafCount, getDoorOpeningSize } from '@pascal-app/core'
 
 /**
  * Pascal door family → IfcDoorTypeOperationEnum. The inverse of
@@ -67,4 +67,37 @@ export function doorGlazingFraction(door: DoorNode): number {
     .reduce((sum, segment) => sum + Math.max(0, segment.heightRatio), 0)
   if (total > 0 && glass > 0) return Math.min(1, glass / total)
   return door.doorType === 'french' ? 1 : 0
+}
+
+/**
+ * The fixed side panels and transom a door's cutout holds, in metres: zero for a family that has
+ * none (`getDoorOpeningSize` decides which do). IFC carries them on the door itself, its overall
+ * size spanning them, as FIXEDPANEL IfcDoorPanelProperties and IfcDoorLiningProperties.TransomOffset.
+ */
+export function doorLightsForIfc(door: DoorNode): {
+  sidelightLeft: number
+  sidelightRight: number
+  transomHeight: number
+  overallWidth: number
+  overallHeight: number
+} {
+  const size = getDoorOpeningSize(door)
+  const sides = size.width - door.width
+  const sidelightLeft = Math.max(0, sides / 2 + size.leafOffsetX)
+  const sidelightRight = Math.max(0, sides / 2 - size.leafOffsetX)
+  // IFC models the operator by Pset_DoorCommon.HasDrive alone: its head stays out of the door's
+  // height, as it did before the transom was written.
+  const transomHeight = Math.max(0, size.height - size.headHeight - door.height)
+  return {
+    sidelightLeft,
+    sidelightRight,
+    transomHeight,
+    overallWidth: door.width + sidelightLeft + sidelightRight,
+    overallHeight: door.height + transomHeight,
+  }
+}
+
+/** IfcDoorPanelOperationEnum of the leaves between a door's side panels. */
+export function doorPanelOperationForIfc(door: DoorNode): 'SLIDING' | 'SWINGING' {
+  return door.doorType === 'sliding' ? 'SLIDING' : 'SWINGING'
 }

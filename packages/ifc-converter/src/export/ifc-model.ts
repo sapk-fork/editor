@@ -279,6 +279,24 @@ export class IfcModel {
     this.rel('IFCRELDEFINESBYPROPERTIES', `${seed}:rel:${name}`, relatedObjects, pset)
   }
 
+  /** An IFC4 predefined property set (door panel, lining…) of `attributes`, for `relatedObjects`. */
+  predefinedPropertySet(
+    seed: string,
+    entity: string,
+    attributes: StepValue[],
+    relatedObjects: StepRef[],
+  ): void {
+    const set = this.step.add(
+      entity,
+      this.guid(`${seed}:pset`),
+      this.ownerHistory,
+      null,
+      null,
+      ...attributes,
+    )
+    this.rel('IFCRELDEFINESBYPROPERTIES', `${seed}:rel`, relatedObjects, set)
+  }
+
   lengthQuantities(
     seed: string,
     name: string,
