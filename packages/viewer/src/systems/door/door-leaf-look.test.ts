@@ -10,12 +10,14 @@ import {
   slidingStyleChange,
 } from '@pascal-app/core/building'
 import * as THREE from 'three'
+import { buildDoorDraft } from './door-recipe'
 import { buildDoorPreviewMesh } from './door-system'
 
 /**
  * A leaf's look (its style or segments, and the door's paint) on every sliding layout: each moving
  * leaf is built from the same segments, an automatic door's leaves alike whatever their track, and
- * every part carries a slot the paint tool can pick.
+ * every part carries a slot the paint tool can pick. Counts read the builder's draft, before the
+ * merge folds each slot of a group into one part; paint reads the door as rendered.
  */
 
 const AUTOMATIC = [
@@ -69,7 +71,7 @@ describe('a leaf style on every sliding layout', () => {
     test(`${name}: every leaf, on every track, takes each style`, () => {
       for (const style of DOOR_STYLES) {
         const door = automatic(index, doorStyleLook(style))
-        const groups = leafGroups(buildDoorPreviewMesh(door))
+        const groups = leafGroups(buildDoorDraft(door))
         expect(groups).toHaveLength(getSlidingLeaves(door).length)
         const [first, ...others] = groups.map(slotCounts)
         // No pull: the leaves differ in width and track only, never in what they are made of.
@@ -87,7 +89,7 @@ describe('a leaf style on every sliding layout', () => {
           ...fields,
           ...doorStyleLook(style),
         })
-        const groups = leafGroups(buildDoorPreviewMesh(door))
+        const groups = leafGroups(buildDoorDraft(door))
         expect(groups).toHaveLength(fields.leafCount)
         for (const counts of groups.map(slotCounts))
           expect([style, (counts.glass ?? 0) > 0]).toEqual([style, hasGlass(style)])
@@ -127,7 +129,7 @@ describe('a leaf in several parts', () => {
   for (const [index, [name]] of AUTOMATIC.entries())
     test(`${name}: each leaf shows every lite and stays within its own width`, () => {
       const door = automatic(index, { segments, contentPadding: [0.04, 0.05] })
-      const mesh = buildDoorPreviewMesh(door)
+      const mesh = buildDoorDraft(door)
       mesh.updateMatrixWorld(true)
       const leaves = getSlidingLeaves(door)
       for (const leaf of leaves) {
@@ -148,7 +150,7 @@ describe('a leaf in several parts', () => {
         handle: false,
       })
       // A pull cuts the lite it sits in: a panel with one shows more pieces of glass.
-      for (const counts of leafGroups(buildDoorPreviewMesh(door)).map(slotCounts))
+      for (const counts of leafGroups(buildDoorDraft(door)).map(slotCounts))
         if (counts.hardware) expect(counts.glass).toBeGreaterThan(5)
         else expect(counts.glass).toBe(5)
     })
@@ -197,7 +199,7 @@ describe('paint on an automatic door', () => {
 
 describe('fixed side panels and transom', () => {
   const lights = (door: DoorNode) => {
-    const mesh = buildDoorPreviewMesh(door)
+    const mesh = buildDoorDraft(door)
     const leaf = getSlidingLeaves(door)[0]!
     return {
       leaf: slotCounts(mesh.getObjectByName(`door-sliding-leaf-${leaf.side}-${leaf.track}`)!),
@@ -281,7 +283,7 @@ describe('fixed side panels and transom', () => {
       transomHeight: 0.3,
       ...doorStyleLook('modern'),
     })
-    const fixed = buildDoorPreviewMesh(door).getObjectByName('door-fixed-lights')!
+    const fixed = buildDoorDraft(door).getObjectByName('door-fixed-lights')!
     expect(fixed.getObjectByName('door-fixed-light-left')).toBeUndefined()
     expect(slotCounts(fixed).glass).toBe(3)
     expect(slotCounts(fixed).panel).toBeUndefined()
@@ -293,7 +295,7 @@ describe('the optional pull', () => {
     test(`${name}: a pull on each side's leading leaf with the handle on, none with it off`, () => {
       const pulls = (handle: boolean) => {
         const door = automatic(index, { handle })
-        const mesh = buildDoorPreviewMesh(door)
+        const mesh = buildDoorDraft(door)
         return getSlidingLeaves(door).map((leaf) => {
           const group = mesh.getObjectByName(`door-sliding-leaf-${leaf.side}-${leaf.track}`)!
           return slotCounts(group).hardware ?? 0

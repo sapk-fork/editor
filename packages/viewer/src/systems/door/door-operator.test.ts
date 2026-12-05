@@ -5,6 +5,7 @@ import { DoorNode, doorSlots } from '@pascal-app/core'
 import { doorStyleLook } from '@pascal-app/core/building'
 import * as THREE from 'three'
 import { buildDoorPreviewMesh, poseDoorMovingParts } from '../../index'
+import { buildDoorDraft } from './door-recipe'
 
 // No host wall: the frame is as deep as the default 0.1 m wall.
 const automatic = (over: Partial<DoorNode> = {}) =>
@@ -84,9 +85,8 @@ describe('operator box', () => {
 
 describe('transom over the operator', () => {
   test('the transom stands on the head, never drawn across the box', () => {
-    const mesh = buildDoorPreviewMesh(
-      automatic({ transomHeight: 0.4, ...doorStyleLook('all-glass') }),
-    )
+    // The builder's draft: the rendered door merges each group's glass into one part.
+    const mesh = buildDoorDraft(automatic({ transomHeight: 0.4, ...doorStyleLook('all-glass') }))
     const fixed = mesh.getObjectByName('door-fixed-lights')!
     const head = { min: bottom + 2.1, max: bottom + 2.1 + 0.15 }
     let glass = 0
@@ -106,7 +106,8 @@ describe('transom over the operator', () => {
 describe('floor guide', () => {
   const guides = (door: DoorNode) => {
     const found: THREE.Object3D[] = []
-    buildDoorPreviewMesh(door).traverse((part) => {
+    // The builder's draft: the rendered door merges the pins into one part.
+    buildDoorDraft(door).traverse((part) => {
       if (part.name === 'door-floor-guide') found.push(part)
     })
     return found
