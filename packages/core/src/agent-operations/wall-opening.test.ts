@@ -5,6 +5,7 @@ import { addDoorOutput, addWindowOutput, addWindowTool } from '../agent-tools'
 import { createRoomTool } from '../agent-tools/create-room'
 import { isAgentRefusal } from '../agent-tools/refusal'
 import { OPENING_SCENE, openingScene } from '../building/__fixtures__/wall-opening-cases'
+import { getDoorClearSpan } from '../lib/door-sliding'
 import { type DoorNode, LevelNode } from '../schema'
 import { applySceneChanges } from './apply-changes'
 import { AGENT_OPERATIONS } from './index'
@@ -158,6 +159,33 @@ describe('add_door builds an automatic sliding door', () => {
     expect(created({ slidingStyle: 'bi-parting', leafCount: 2 })).toMatchObject({ leafCount: 2 })
   })
 
+  test('a telescopic style takes 2 or 3 leaves on one side, 4 or 6 from the centre', () => {
+    expect(created({ slidingStyle: 'telescopic', width: 1.5, sidelightLeft: 0.6 })).toMatchObject({
+      slidingStyle: 'telescopic',
+      leafCount: 3,
+    })
+    expect(created({ slidingStyle: 'telescopic', leafCount: 2 })).toMatchObject({ leafCount: 2 })
+    expect(
+      created({ slidingStyle: 'telescopic-bi-parting', width: 2.4, sidelightLeft: 0.5 }),
+    ).toMatchObject({ leafCount: 6 })
+    expect(created({ slidingStyle: 'telescopic-bi-parting', leafCount: 4 })).toMatchObject({
+      leafCount: 4,
+    })
+    for (const [slidingStyle, leafCount] of [
+      ['telescopic', 4],
+      ['telescopic-bi-parting', 3],
+    ] as const) {
+      let message: string | undefined
+      try {
+        add({ slidingStyle, leafCount })
+      } catch (error) {
+        message = isAgentRefusal(error) ? `${error.code}: ${error.message}` : undefined
+      }
+      expect(message).toStartWith('leaf_count_mismatch')
+      expect(message).toContain(slidingStyle === 'telescopic' ? '2 or 3 leaves' : '4 or 6 leaves')
+    }
+  })
+
   test('a leaf count its style cannot draw is refused', () => {
     let code: string | undefined
     try {
@@ -168,5 +196,104 @@ describe('add_door builds an automatic sliding door', () => {
     expect(code).toBe('leaf_count_mismatch')
     // Patio and bypass keep their own counts.
     expect(created({ slidingStyle: 'bypass', leafCount: 3 })).toMatchObject({ leafCount: 3 })
+  })
+
+  test('its operator, mounting and floor guide are written as given', () => {
+    expect(
+      created({
+        slidingStyle: 'bi-parting',
+        operator: 'exposed',
+        operatorHeight: 0.2,
+        mounting: 'face',
+        mountingOverlap: 0.08,
+        mountingOffset: 0.03,
+        floorGuide: 'track',
+      }),
+    ).toMatchObject({
+      operator: 'exposed',
+      operatorHeight: 0.2,
+      mounting: 'face',
+      mountingOverlap: 0.08,
+      mountingOffset: 0.03,
+      floorGuide: 'track',
+    })
+  })
+
+  // The main wall is 2.5 m tall.
+  const refusal = (fields: Record<string, unknown>) => {
+    try {
+      add({ slidingStyle: 'bi-parting', operator: 'exposed', ...fields })
+    } catch (error) {
+      return isAgentRefusal(error) ? error.code : String(error)
+    }
+    return undefined
+  }
+
+  test('in the reveal, leaves and operator box that the wall is too low for are refused', () => {
+    expect(refusal({ height: 2.35 })).toBeUndefined()
+    expect(refusal({ height: 2.4 })).toBe('wall_too_low')
+    // A hidden operator takes no head.
+    expect(refusal({ height: 2.4, operator: 'hidden' })).toBeUndefined()
+  })
+
+  test('with an operator box, in the reveal or on the face, the door stands on the floor', () => {
+    for (const mounting of ['reveal', 'face'] as const)
+      for (const transomHeight of [undefined, 0.2]) {
+        const door = created({
+          slidingStyle: 'bi-parting',
+          operator: 'exposed',
+          mounting,
+          sidelightLeft: 0.6,
+          sidelightRight: 0.4,
+          transomHeight,
+        })
+        expect(door.position[1]).toBeCloseTo(door.height / 2, 9)
+        // The cutout stays centred at t: the leaf sits off it by the uneven side panels.
+        expect(door.position[0]).toBeCloseTo(2 + 0.1, 9)
+      }
+  })
+
+  test('on the wall face, a box the wall has no room for above the cutout is refused', () => {
+    // 2.3 m leaves + 0.05 m lap + 0.15 m box = 2.5 m.
+    expect(refusal({ height: 2.3, mounting: 'face' })).toBeUndefined()
+    expect(refusal({ height: 2.35, mounting: 'face' })).toBe('wall_too_low')
+  })
+
+  test('its result tells the clear width fully open, as getDoorClearSpan gives it', () => {
+    // A 1 m single leaf (0.96 m between the 2 cm frame members) parking right behind a 0.6 m
+    // panel stays 0.41 m in the opening: 0.55 m clear, off-centre toward the left jamb.
+    const fields = {
+      slidingStyle: 'single',
+      slideDirection: 'right',
+      width: 1,
+      sidelightRight: 0.6,
+    }
+    const { result } = add(fields)
+    expect(z.object(addDoorOutput).strict().parse(result)).toEqual(result)
+    const span = getDoorClearSpan(created(fields))
+    expect(result.clearSpan).toEqual({
+      left: Math.round(span.left * 1000) / 1000,
+      right: Math.round(span.right * 1000) / 1000,
+    })
+    expect(result.clearSpan!.left).toBeCloseTo(-0.48, 9)
+    expect(result.clearSpan!.right).toBeCloseTo(0.07, 9)
+    expect(result.clearWidth).toBeCloseTo(0.55, 9)
+    // Its preset panels clear the whole leaf opening, centred.
+    expect(
+      add({ slidingStyle: 'bi-parting', width: 1.1, sidelightLeft: 0.6, sidelightRight: 0.6 })
+        .result,
+    ).toMatchObject({ clearWidth: 1.06, clearSpan: { left: -0.53, right: 0.53 } })
+  })
+
+  test('a patio, a swing door or a passage reports no clear width', () => {
+    for (const fields of [
+      { slidingStyle: 'patio' },
+      { doorType: 'hinged' },
+      { slidingStyle: 'single', openingKind: 'opening' },
+    ]) {
+      const { result } = add(fields)
+      expect(result).not.toHaveProperty('clearWidth')
+      expect(result).not.toHaveProperty('clearSpan')
+    }
   })
 })

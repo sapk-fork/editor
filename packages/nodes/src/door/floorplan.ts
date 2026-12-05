@@ -7,6 +7,7 @@ import type {
 } from '@pascal-app/core'
 import {
   getDoorOpeningSize,
+  getDoorOperatorBox,
   getSlidingLeaves,
   getWallBodyCenterOffset,
   isOutboardSlidingStyle,
@@ -428,9 +429,10 @@ export function buildDoorFloorplan(node: DoorNode, ctx: GeometryContext): Floorp
       vectorEffect: 'non-scaling-stroke',
     })
   } else if (isOutboardSliding && width > 1e-3) {
-    // Automatic sliding door (single, bi-parting): each leaf drawn closed on its own track line, in
-    // front of the frame on the door's front face as the 3D door has it, a dashed outline where it
-    // parks open behind the side panel, and an arrow per moving side. Static, whatever the open state.
+    // Automatic sliding door (single, bi-parting, telescopic): each leaf drawn closed on its own
+    // track line, in front of the frame on the door's front face as the 3D door has it, a dashed
+    // outline where it parks open behind the side panel, and an arrow per moving side. Static,
+    // whatever the open state.
     const facing = openingHostFacing(node)
     const leaves = getSlidingLeaves(node)
     const at = (along: number, across: number): FloorplanPoint => [
@@ -465,6 +467,41 @@ export function buildDoorFloorplan(node: DoorNode, ctx: GeometryContext): Floorp
         strokeWidth: showSelectedChrome ? 2 : 1.4,
         vectorEffect: 'non-scaling-stroke',
         strokeLinejoin: 'round',
+      })
+    }
+    // The operator overhead, dashed as above the plan cut: an exposed box's outline, or the line
+    // of a flush operator's cover strip.
+    const operator = getDoorOperatorBox(node, depth)
+    if (operator?.kind === 'exposed') {
+      front = Math.max(front, operator.front)
+      children.push({
+        kind: 'polygon',
+        points: [
+          at(operator.left, operator.back),
+          at(operator.right, operator.back),
+          at(operator.right, operator.front),
+          at(operator.left, operator.front),
+        ],
+        fill: 'none',
+        stroke: accentColor,
+        strokeWidth: showSelectedChrome ? 1.4 : 1,
+        strokeDasharray: '2 3',
+        vectorEffect: 'non-scaling-stroke',
+        strokeLinejoin: 'round',
+      })
+    } else if (operator) {
+      const [x1, y1] = at(operator.left, operator.front)
+      const [x2, y2] = at(operator.right, operator.front)
+      children.push({
+        kind: 'line',
+        x1,
+        y1,
+        x2,
+        y2,
+        stroke: accentColor,
+        strokeWidth: showSelectedChrome ? 1.4 : 1,
+        strokeDasharray: '2 3',
+        vectorEffect: 'non-scaling-stroke',
       })
     }
     // One arrow per moving side, from its leading edge toward where it parks, clear of the leaves.

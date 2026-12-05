@@ -6213,6 +6213,50 @@ msgstr "Workshop"
 msgid "editor.sceneData.pending"
 msgstr "Still loading the project. Editing is paused until it finishes."
 
+#: packages/editor/src/components/ui/sidebar/panels/settings-panel/index.tsx
+msgid "editor.settings.floors.description"
+msgstr "Add storeys and pick the active one."
+
+#: packages/editor/src/components/ui/sidebar/panels/settings-panel/index.tsx
+msgid "editor.settings.floors.groundFloorNote"
+msgstr "The ground floor is always kept as the building datum."
+
+#: packages/editor/src/components/ui/sidebar/panels/settings-panel/index.tsx
+msgid "editor.settings.general.title"
+msgstr "General"
+
+#: packages/editor/src/components/ui/sidebar/panels/settings-panel/index.tsx
+msgid "editor.settings.soundAndShortcuts.title"
+msgstr "Sound and shortcuts"
+
+#: packages/editor/src/components/ui/sidebar/panels/settings-panel/index.tsx
+msgid "editor.settings.tab.export"
+msgstr "Export"
+
+#: packages/editor/src/components/ui/sidebar/panels/settings-panel/index.tsx
+msgid "editor.settings.tab.preferences"
+msgstr "Preferences"
+
+#: packages/editor/src/components/ui/sidebar/panels/settings-panel/index.tsx
+msgid "editor.settings.tab.project"
+msgstr "Project"
+
+#: packages/editor/src/components/ui/sidebar/panels/settings-panel/index.tsx
+msgid "editor.settings.tab.scene"
+msgstr "Scene"
+
+#: packages/editor/src/components/ui/sidebar/panels/settings-panel/index.tsx
+msgid "editor.settings.tabs"
+msgstr "Settings sections"
+
+#: packages/editor/src/components/ui/sidebar/panels/settings-panel/index.tsx
+msgid "editor.settings.thumbnail.description"
+msgstr "The preview shown in your project list."
+
+#: packages/editor/src/components/ui/sidebar/panels/settings-panel/index.tsx
+msgid "editor.settings.viewer.description"
+msgstr "How the scene draws and builds."
+
 #: packages/editor/src/components/ui/sidebar/icon-rail.tsx
 msgid "editor.sidebar.iconRail.settings"
 msgstr "Settings"
@@ -10008,6 +10052,10 @@ msgid "node.door.panel.barHeight"
 msgstr "Bar height"
 
 #: packages/nodes/src/door/panel.tsx
+msgid "node.door.panel.clearWidth"
+msgstr "Clear width"
+
+#: packages/nodes/src/door/panel.tsx
 msgid "node.door.panel.columns"
 msgstr "Columns"
 
@@ -10078,6 +10126,22 @@ msgstr "Finish"
 #: packages/nodes/src/door/panel.tsx
 msgid "node.door.panel.flipSide"
 msgstr "Flip side"
+
+#: packages/nodes/src/door/panel.tsx
+msgid "node.door.panel.floorGuide"
+msgstr "Floor guide"
+
+#: packages/nodes/src/door/panel.tsx
+msgid "node.door.panel.floorGuideNone"
+msgstr "None"
+
+#: packages/nodes/src/door/panel.tsx
+msgid "node.door.panel.floorGuidePins"
+msgstr "Pins"
+
+#: packages/nodes/src/door/panel.tsx
+msgid "node.door.panel.floorGuideTrack"
+msgstr "Track"
 
 #: packages/nodes/src/door/panel.tsx
 msgid "node.door.panel.fold"
@@ -10164,6 +10228,26 @@ msgid "node.door.panel.leftSidelight"
 msgstr "Left sidelight"
 
 #: packages/nodes/src/door/panel.tsx
+msgid "node.door.panel.mounting"
+msgstr "Mounting"
+
+#: packages/nodes/src/door/panel.tsx
+msgid "node.door.panel.mountingFace"
+msgstr "On the face"
+
+#: packages/nodes/src/door/panel.tsx
+msgid "node.door.panel.mountingOffset"
+msgstr "Offset from wall"
+
+#: packages/nodes/src/door/panel.tsx
+msgid "node.door.panel.mountingOverlap"
+msgstr "Overlap"
+
+#: packages/nodes/src/door/panel.tsx
+msgid "node.door.panel.mountingReveal"
+msgstr "In the reveal"
+
+#: packages/nodes/src/door/panel.tsx
 msgid "node.door.panel.move"
 msgstr "Move"
 
@@ -10178,6 +10262,30 @@ msgstr "Opening"
 #: packages/nodes/src/door/panel.tsx
 msgid "node.door.panel.openingShape"
 msgstr "Opening shape"
+
+#: packages/nodes/src/door/panel.tsx
+msgid "node.door.panel.operator"
+msgstr "Operator"
+
+#: packages/nodes/src/door/panel.tsx
+msgid "node.door.panel.operatorExposed"
+msgstr "Exposed"
+
+#: packages/nodes/src/door/panel.tsx
+msgid "node.door.panel.operatorFlush"
+msgstr "Flush"
+
+#: packages/nodes/src/door/panel.tsx
+msgid "node.door.panel.operatorHeight"
+msgstr "Operator height"
+
+#: packages/nodes/src/door/panel.tsx
+msgid "node.door.panel.operatorHidden"
+msgstr "Hidden"
+
+#: packages/nodes/src/door/panel.tsx
+msgid "node.door.panel.operatorNone"
+msgstr "None"
 
 #: packages/nodes/src/door/panel.tsx
 msgid "node.door.panel.outward"

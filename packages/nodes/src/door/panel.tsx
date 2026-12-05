@@ -5,8 +5,17 @@ import {
   type AnyNodeId,
   type DoorHandleStyle,
   type DoorNode,
+  type DoorSlidingStyle,
+  doorFloorGuide,
   doorHandleStyle,
+  doorMounting,
+  doorMountingOffset,
+  doorMountingOverlap,
+  doorOperatorHeight,
   doorPositionForFacing,
+  doorSlidingLeafCount,
+  formatLinearMeasurement,
+  getDoorClearSpan,
   isAutoFrameDepth,
   isOutboardSlidingStyle,
   type MessageDescriptor,
@@ -96,6 +105,30 @@ const SLIDING_PANEL_COUNTS = [2, 3, 4] as const
 const foldingPanelCount = (leafCount: number) =>
   leafCount >= 6 ? leafCount : leafCount === 2 ? 2 : 4
 const slidingPanelCount = (leafCount: number) => Math.max(2, Math.min(4, leafCount))
+// An automatic sliding door's Layout row names the side its leaves part from; its Panels row, how
+// many: one leaf single or bi-parting per side, more telescopic (core door-sliding leaf counts).
+type AutomaticSlidingLayout = 'single' | 'bi-parting'
+const AUTOMATIC_SLIDING_PANEL_COUNTS: Record<AutomaticSlidingLayout, DoorNode['leafCount'][]> = {
+  single: [1, 2, 3],
+  'bi-parting': [2, 4, 6],
+}
+const slidingLayout = (style: DoorNode['slidingStyle']) =>
+  style === 'telescopic'
+    ? 'single'
+    : style === 'telescopic-bi-parting'
+      ? 'bi-parting'
+      : (style ?? 'patio')
+const automaticSlidingStyle = (
+  layout: AutomaticSlidingLayout,
+  leafCount: DoorNode['leafCount'],
+): DoorSlidingStyle =>
+  layout === 'single'
+    ? leafCount === 1
+      ? 'single'
+      : 'telescopic'
+    : leafCount === 2
+      ? 'bi-parting'
+      : 'telescopic-bi-parting'
 
 const garageDoorTypeOptions = [
   {
@@ -134,6 +167,8 @@ export default function DoorPanel() {
   const i18n = usePascalI18n()
   const selectedId = useViewer((s) => s.selection.selectedIds[0])
   const setSelection = useViewer((s) => s.setSelection)
+  const unit = useViewer((s) => s.unit)
+  const metricNotation = useViewer((s) => s.metricNotation)
   const deleteNode = useScene((s) => s.deleteNode)
   const setMovingNode = useEditor((s) => s.setMovingNode)
   const preview = useMemo(
@@ -290,12 +325,15 @@ export default function DoorPanel() {
   const isSlideFoldDoor =
     doorType === 'folding' || doorType === 'pocket' || doorType === 'barn' || doorType === 'sliding'
   const isSlidingDoor = doorType === 'pocket' || doorType === 'barn' || doorType === 'sliding'
-  // Single and bi-parting leaves park out of the opening, behind the fixed side panels.
+  // Single, bi-parting and telescopic leaves park out of the opening, behind the fixed side panels.
   const isOutboardSliding = doorType === 'sliding' && isOutboardSlidingStyle(node.slidingStyle)
   // An automatic sliding leaf parks behind its side panel: the panel may be as wide as the leaf
   // and its frame member, the door's width plus the leaf's lap. Swing sidelights keep their cap.
   const sidelightMax = isOutboardSliding ? node.width + SLIDING_LEAF_LAP : SIDELIGHT_MAX
-  const isBiParting = doorType === 'sliding' && node.slidingStyle === 'bi-parting'
+  const layout = slidingLayout(node.slidingStyle)
+  const clearSpan = isOutboardSliding ? getDoorClearSpan(node) : undefined
+  const clearWidth = clearSpan ? clearSpan.right - clearSpan.left : 0
+  const isBiParting = doorType === 'sliding' && layout === 'bi-parting'
   const isFoldingDoor = doorType === 'folding'
   const isSectionalGarageDoor = doorType === 'garage-sectional'
   const isRollupGarageDoor = doorType === 'garage-rollup'
@@ -1127,7 +1165,9 @@ export default function DoorPanel() {
                     {i18n._({ id: 'node.door.panel.slidingLayout', message: 'Layout' })}
                   </span>
                   <SegmentedControl
-                    onChange={(v) => handleUpdate(slidingStyleChange(node, v))}
+                    onChange={(v) => {
+                      if (v !== layout) handleUpdate(slidingStyleChange(node, v))
+                    }}
                     options={[
                       {
                         label: i18n._({ id: 'node.door.panel.slidingPatio', message: 'Patio' }),
@@ -1149,9 +1189,174 @@ export default function DoorPanel() {
                         value: 'bi-parting',
                       },
                     ]}
-                    value={node.slidingStyle ?? 'patio'}
+                    value={layout}
                   />
                 </div>
+                {isOutboardSliding && (layout === 'single' || layout === 'bi-parting') && (
+                  <div className="space-y-1">
+                    <span className="font-medium text-[10px] text-muted-foreground/80 uppercase tracking-wider">
+                      {i18n._({ id: 'node.door.panel.panels', message: 'Panels' })}
+                    </span>
+                    <SegmentedControl
+                      onChange={(v) => {
+                        const count = Number(v) as DoorNode['leafCount']
+                        handleUpdate(
+                          slidingStyleChange(node, automaticSlidingStyle(layout, count), count),
+                        )
+                      }}
+                      options={AUTOMATIC_SLIDING_PANEL_COUNTS[layout].map((count) => ({
+                        label: String(count),
+                        value: String(count),
+                      }))}
+                      value={String(doorSlidingLeafCount(node))}
+                    />
+                  </div>
+                )}
+                {isOutboardSliding && (
+                  <>
+                    <div className="space-y-1">
+                      <span className="font-medium text-[10px] text-muted-foreground/80 uppercase tracking-wider">
+                        {i18n._({ id: 'node.door.panel.operator', message: 'Operator' })}
+                      </span>
+                      <SegmentedControl
+                        onChange={(v) => handleUpdate({ operator: v === 'none' ? undefined : v })}
+                        options={[
+                          {
+                            label: i18n._({ id: 'node.door.panel.operatorNone', message: 'None' }),
+                            value: 'none',
+                          },
+                          {
+                            label: i18n._({
+                              id: 'node.door.panel.operatorExposed',
+                              message: 'Exposed',
+                            }),
+                            value: 'exposed',
+                          },
+                          {
+                            label: i18n._({
+                              id: 'node.door.panel.operatorFlush',
+                              message: 'Flush',
+                            }),
+                            value: 'flush',
+                          },
+                          {
+                            label: i18n._({
+                              id: 'node.door.panel.operatorHidden',
+                              message: 'Hidden',
+                            }),
+                            value: 'hidden',
+                          },
+                        ]}
+                        value={node.operator ?? 'none'}
+                      />
+                    </div>
+                    {node.operator === 'exposed' && (
+                      <SliderControl
+                        label={i18n._({
+                          id: 'node.door.panel.operatorHeight',
+                          message: 'Operator height',
+                        })}
+                        max={0.5}
+                        min={0.05}
+                        onChange={(v) => handleUpdate({ operatorHeight: v })}
+                        precision={2}
+                        restoreOnCommit={false}
+                        step={0.01}
+                        unit="m"
+                        value={doorOperatorHeight(node)}
+                      />
+                    )}
+                    <div className="space-y-1">
+                      <span className="font-medium text-[10px] text-muted-foreground/80 uppercase tracking-wider">
+                        {i18n._({ id: 'node.door.panel.mounting', message: 'Mounting' })}
+                      </span>
+                      <SegmentedControl
+                        onChange={(v) => handleUpdate({ mounting: v })}
+                        options={[
+                          {
+                            label: i18n._({
+                              id: 'node.door.panel.mountingReveal',
+                              message: 'In the reveal',
+                            }),
+                            value: 'reveal',
+                          },
+                          {
+                            label: i18n._({
+                              id: 'node.door.panel.mountingFace',
+                              message: 'On the face',
+                            }),
+                            value: 'face',
+                          },
+                        ]}
+                        value={doorMounting(node)}
+                      />
+                    </div>
+                    {doorMounting(node) === 'face' && (
+                      <>
+                        <SliderControl
+                          label={i18n._({
+                            id: 'node.door.panel.mountingOverlap',
+                            message: 'Overlap',
+                          })}
+                          max={0.3}
+                          min={0}
+                          onChange={(v) => handleUpdate({ mountingOverlap: v })}
+                          precision={2}
+                          restoreOnCommit={false}
+                          step={0.01}
+                          unit="m"
+                          value={doorMountingOverlap(node)}
+                        />
+                        <SliderControl
+                          label={i18n._({
+                            id: 'node.door.panel.mountingOffset',
+                            message: 'Offset from wall',
+                          })}
+                          max={0.2}
+                          min={0}
+                          onChange={(v) => handleUpdate({ mountingOffset: v })}
+                          precision={2}
+                          restoreOnCommit={false}
+                          step={0.01}
+                          unit="m"
+                          value={doorMountingOffset(node)}
+                        />
+                      </>
+                    )}
+                    <div className="space-y-1">
+                      <span className="font-medium text-[10px] text-muted-foreground/80 uppercase tracking-wider">
+                        {i18n._({ id: 'node.door.panel.floorGuide', message: 'Floor guide' })}
+                      </span>
+                      <SegmentedControl
+                        onChange={(v) => handleUpdate({ floorGuide: v })}
+                        options={[
+                          {
+                            label: i18n._({
+                              id: 'node.door.panel.floorGuidePins',
+                              message: 'Pins',
+                            }),
+                            value: 'pins',
+                          },
+                          {
+                            label: i18n._({
+                              id: 'node.door.panel.floorGuideTrack',
+                              message: 'Track',
+                            }),
+                            value: 'track',
+                          },
+                          {
+                            label: i18n._({
+                              id: 'node.door.panel.floorGuideNone',
+                              message: 'None',
+                            }),
+                            value: 'none',
+                          },
+                        ]}
+                        value={doorFloorGuide(node)}
+                      />
+                    </div>
+                  </>
+                )}
                 {!isOutboardSliding && (
                   <div className="space-y-1">
                     <span className="font-medium text-[10px] text-muted-foreground/80 uppercase tracking-wider">
@@ -1183,6 +1388,15 @@ export default function DoorPanel() {
             unit="%"
             value={Math.round((node.operationState ?? 0) * 100)}
           />
+          {isOutboardSliding && (
+            // What the leaves leave to walk through fully open, whatever the slider shows.
+            <div className="flex items-center justify-between px-2 py-1 text-muted-foreground text-sm">
+              <span>{i18n._({ id: 'node.door.panel.clearWidth', message: 'Clear width' })}</span>
+              <span className="font-mono text-foreground dark:text-white">
+                {formatLinearMeasurement(clearWidth, unit, metricNotation)}
+              </span>
+            </div>
+          )}
         </PanelSection>
       )}
 
